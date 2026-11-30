@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "build": "next build && serwist build serwist.config.mjs",
     "start": "next start",
     "lint": "eslint"
   },
@@ -19,10 +19,12 @@
     "yet-another-react-lightbox": "^3.32.2"
   },
   "devDependencies": {
+    "@serwist/cli": "^9.5.14",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.6",
     "serwist": "^9.5.14",

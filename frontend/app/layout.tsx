@@ -3,6 +3,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { GoogleOAuthProvider } from "@react-oauth/google";
+import { SerwistProvider } from "@serwist/next/react";
 
 
 export const metadata: Metadata = {
@@ -44,9 +45,14 @@ export default function RootLayout({
                 <GoogleOAuthProvider
                     clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}
                 >
-                    <Navbar />
-                    <main className="flex-1">{children}</main>
-                    <Footer />
+                    <SerwistProvider
+                        swUrl="/sw.js"
+                        disable={process.env.NODE_ENV === "development"}
+                    >
+                        <Navbar />
+                        <main className="flex-1">{children}</main>
+                        <Footer />
+                    </SerwistProvider>
                 </GoogleOAuthProvider>
             </body>
         </html>
