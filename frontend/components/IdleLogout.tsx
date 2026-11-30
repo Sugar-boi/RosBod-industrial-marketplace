@@ -3,8 +3,7 @@
 import { useEffect, useRef } from "react";
 import { logout } from "@/lib/auth";
 
-const IDLE_MS = 30 * 60 * 1000; // 30 minutes
-// For testing: const IDLE_MS = 60 * 1000; // 1 minute
+const IDLE_MS = 60 * 60 * 1000; // 1 hour
 
 export default function IdleLogout() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

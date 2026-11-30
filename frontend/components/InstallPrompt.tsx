@@ -16,21 +16,21 @@ function isStandalone() {
   if (typeof window === "undefined") return false;
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
-    // iOS Safari
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+    (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+    true
   );
 }
 
 export default function InstallPrompt() {
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
+    null
+  );
   const [show, setShow] = useState(false);
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
     if (isStandalone()) return;
-
-    const dismissed = localStorage.getItem("install-prompt-dismissed");
-    if (dismissed === "1") return;
+    if (localStorage.getItem("install-prompt-dismissed") === "1") return;
 
     setIos(isIos());
 
@@ -42,7 +42,6 @@ export default function InstallPrompt() {
 
     window.addEventListener("beforeinstallprompt", onBip);
 
-    // iOS never fires beforeinstallprompt — show after a short delay
     const t = window.setTimeout(() => {
       if (isIos()) setShow(true);
     }, 2500);
@@ -80,14 +79,13 @@ export default function InstallPrompt() {
           {ios ? (
             <p className="mt-1 text-sm text-gray-600">
               Tap the <strong>Share</strong> button, then{" "}
-              <strong>Add to Home Screen</strong>. Open it anytime like an app.
+              <strong>Add to Home Screen</strong>.
             </p>
           ) : (
             <p className="mt-1 text-sm text-gray-600">
-              Install this site for quick access, offline support, and a full-screen app experience.
+              Install for quick access and a full-screen app experience.
             </p>
           )}
-
           <div className="mt-3 flex flex-wrap gap-2">
             {!ios && deferred && (
               <button
