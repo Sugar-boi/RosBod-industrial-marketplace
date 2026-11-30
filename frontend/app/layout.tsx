@@ -3,6 +3,9 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { GoogleOAuthProvider } from "@react-oauth/google";
+import InstallPrompt from "@/components/InstallPrompt";
+import IdleLogout from "@/components/IdleLogout";
+
 
 export const metadata: Metadata = {
     applicationName: "Rosebod",
@@ -47,6 +50,8 @@ export default function RootLayout({
                     <main className="flex-1">{children}</main>
                     <Footer />
                 </GoogleOAuthProvider>
+                <IdleLogout />
+                <InstallPrompt />
             </body>
         </html>
     );
