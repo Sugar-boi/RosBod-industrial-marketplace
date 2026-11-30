@@ -201,6 +201,8 @@ export default function Footer() {
             Built for industrial trade across Nigeria.
           </p>
 
+          <p className="text-sm text-slate-500"> Made by Sugarboi  </p>
+
         </div>
 
       </div>

@@ -4,40 +4,45 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import API_BASE_URL from "@/lib/api-config";
 
-// --- idle logout (1 hour) ---
-useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const reset = () => {
-        if (timer) clearTimeout(timer);
-        if (!localStorage.getItem("token")) return;
-
-        timer = setTimeout(() => {
-            localStorage.removeItem("token");
-            localStorage.removeItem("user");
-            window.dispatchEvent(new Event("authChanged"));
-            window.location.href = "/login?reason=session-expired";
-        }, 60 * 60 * 1000);
-    };
-
-    const events = ["mousedown", "keydown", "scroll", "touchstart", "click"] as const;
-    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
-    reset();
-
-    return () => {
-        if (timer) clearTimeout(timer);
-        events.forEach((e) => window.removeEventListener(e, reset));
-    };
-}, []);
+type NavbarUser = {
+    name?: string;
+    role?: "ADMIN" | "SELLER" | "BUYER";
+};
 
 export default function Navbar() {
-    const [user, setUser] = useState<any>(null);
+    const [user, setUser] = useState<NavbarUser | null>(null);
     const [count, setCount] = useState(0);
     const [mobileMenuOpen, setMobileMenuOpen] =
         useState(false);
 
     const [accountMenuOpen, setAccountMenuOpen] =
         useState(false);
+
+    // --- idle logout (1 hour) ---
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | null = null;
+
+        const reset = () => {
+            if (timer) clearTimeout(timer);
+            if (!localStorage.getItem("token")) return;
+
+            timer = setTimeout(() => {
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+                window.dispatchEvent(new Event("authChanged"));
+                window.location.href = "/login?reason=session-expired";
+            }, 60 * 60 * 1000);
+        };
+
+        const events = ["mousedown", "keydown", "scroll", "touchstart", "click"] as const;
+        events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+        reset();
+
+        return () => {
+            if (timer) clearTimeout(timer);
+            events.forEach((e) => window.removeEventListener(e, reset));
+        };
+    }, []);
 
     useEffect(() => {
         const loadUser = () => {
@@ -48,6 +53,7 @@ export default function Navbar() {
                 setUser(JSON.parse(storedUser));
             } else {
                 setUser(null);
+                setCount(0);
             }
         };
 
@@ -88,7 +94,6 @@ export default function Navbar() {
 
     useEffect(() => {
         if (!user) {
-            setCount(0);
             return;
         }
 
@@ -235,12 +240,13 @@ export default function Navbar() {
                                 Sign In
                             </Link>
 
-                            {/* <Link
+                            <Link
                                 href="/register"
-                                className="rounded-lg border border-[#202226] px-4 py-2.5 text-sm font-bold text-[#202226] transition hover:bg-gray-100"
+                                className="rounded-lg bg-[#ff9900] px-5 py-3 text-sm font-extrabold text-[#202226] shadow-sm transition hover:bg-[#ffad28]"
                             >
-                                Register
-                            </Link> */}
+                                Get Started
+                            </Link>
+
                         </>
                     )}
 
@@ -353,15 +359,6 @@ export default function Navbar() {
                         </Link>
                     )}
 
-                    {!user && (
-                        <Link
-                            href="/register"
-                            className="rounded-lg bg-[#ff9900] px-5 py-3 text-sm font-extrabold text-[#202226] shadow-sm transition hover:bg-[#ffad28]"
-                        >
-                            Get Started
-                        </Link>
-                    )}
-
                 </div>
 
                 {/* MOBILE MENU BUTTON */}
@@ -462,12 +459,12 @@ export default function Navbar() {
                         <div className="my-3 border-t border-gray-200" />
 
                         {!user && (
-                            <div className="grid grid-cols-2 gap-3">
+                            <div>
 
                                 <Link
                                     href="/login"
                                     onClick={closeMenus}
-                                    className="rounded-lg border border-[#202226] px-4 py-3 text-center text-sm font-bold text-[#202226]"
+                                    className="block rounded-lg border border-[#202226] px-4 py-3 text-center text-sm font-bold text-[#202226]"
                                 >
                                     Sign In
                                 </Link>
@@ -475,9 +472,9 @@ export default function Navbar() {
                                 <Link
                                     href="/register"
                                     onClick={closeMenus}
-                                    className="rounded-lg bg-[#ff9900] px-4 py-3 text-center text-sm font-extrabold text-[#202226]"
+                                    className="block rounded-lg bg-[#ff9900] px-4 py-3 text-center text-sm font-extrabold text-[#202226]"
                                 >
-                                    Register
+                                    Get Started
                                 </Link>
 
                             </div>
