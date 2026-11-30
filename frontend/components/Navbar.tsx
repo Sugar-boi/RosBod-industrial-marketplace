@@ -4,6 +4,32 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import API_BASE_URL from "@/lib/api-config";
 
+// --- idle logout (1 hour) ---
+useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const reset = () => {
+        if (timer) clearTimeout(timer);
+        if (!localStorage.getItem("token")) return;
+
+        timer = setTimeout(() => {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            window.dispatchEvent(new Event("authChanged"));
+            window.location.href = "/login?reason=session-expired";
+        }, 60 * 60 * 1000);
+    };
+
+    const events = ["mousedown", "keydown", "scroll", "touchstart", "click"] as const;
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    reset();
+
+    return () => {
+        if (timer) clearTimeout(timer);
+        events.forEach((e) => window.removeEventListener(e, reset));
+    };
+}, []);
+
 export default function Navbar() {
     const [user, setUser] = useState<any>(null);
     const [count, setCount] = useState(0);
@@ -209,12 +235,12 @@ export default function Navbar() {
                                 Sign In
                             </Link>
 
-                            <Link
+                            {/* <Link
                                 href="/register"
                                 className="rounded-lg border border-[#202226] px-4 py-2.5 text-sm font-bold text-[#202226] transition hover:bg-gray-100"
                             >
                                 Register
-                            </Link>
+                            </Link> */}
                         </>
                     )}
 

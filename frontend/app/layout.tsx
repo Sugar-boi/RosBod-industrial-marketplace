@@ -2,9 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-// import IdleLogout from "@/components/IdleLogout";
-// import InstallPrompt from "@/components/InstallPrompt";
-import ClientExtras from "@/components/ClientExtras";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 
@@ -50,9 +47,6 @@ export default function RootLayout({
                     <Navbar />
                     <main className="flex-1">{children}</main>
                     <Footer />
-                    {/* <IdleLogout />
-                <InstallPrompt /> */}
-                    <ClientExtras />
                 </GoogleOAuthProvider>
             </body>
         </html>
