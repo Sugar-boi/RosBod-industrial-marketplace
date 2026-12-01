@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -32,7 +32,7 @@ model auction {
   bid               bid[]
   notification      notification[]
 
-  @@index([winnerId], map: "Auction_winnerId_fkey")
+  @@index([winnerId])
   @@map("Auction")
 }
 
@@ -45,8 +45,8 @@ model bid {
   auction   auction  @relation(fields: [auctionId], references: [id], map: "Bid_auctionId_fkey")
   user      user     @relation(fields: [userId], references: [id], map: "Bid_bidderId_fkey")
 
-  @@index([auctionId], map: "Bid_auctionId_fkey")
-  @@index([userId], map: "Bid_bidderId_fkey")
+  @@index([auctionId])
+  @@index([userId])
   @@map("Bid")
 }
 
@@ -58,7 +58,7 @@ model category {
   other_category category[] @relation("categoryTocategory")
   listing        listing[]
 
-  @@index([parentId], map: "Category_parentId_fkey")
+  @@index([parentId])
   @@map("Category")
 }
 
@@ -90,7 +90,7 @@ model favorite {
   user      user     @relation(fields: [userId], references: [id], map: "Favorite_userId_fkey")
 
   @@unique([userId, listingId], map: "Favorite_userId_listingId_key")
-  @@index([listingId], map: "Favorite_listingId_fkey")
+  @@index([listingId])
   @@map("Favorite")
 }
 
@@ -121,8 +121,8 @@ model listing {
   sparepartDetails sparepartDetails?
   listingView listingView[]
 
-  @@index([categoryId], map: "Listing_categoryId_fkey")
-  @@index([sellerId], map: "Listing_sellerId_fkey")
+  @@index([categoryId])
+  @@index([sellerId])
   @@map("Listing")
 }
 
@@ -132,7 +132,7 @@ model listingimage {
   listingId Int
   listing   listing @relation(fields: [listingId], references: [id], map: "ListingImage_listingId_fkey")
 
-  @@index([listingId], map: "ListingImage_listingId_fkey")
+  @@index([listingId])
   @@map("ListingImage")
 }
 
@@ -149,9 +149,9 @@ model notification {
   listing   listing? @relation(fields: [listingId], references: [id], map: "Notification_listingId_fkey")
   user      user     @relation(fields: [userId], references: [id], map: "Notification_userId_fkey")
 
-  @@index([auctionId], map: "Notification_auctionId_fkey")
-  @@index([listingId], map: "Notification_listingId_fkey")
-  @@index([userId], map: "Notification_userId_fkey")
+  @@index([auctionId])
+  @@index([listingId])
+  @@index([userId])
   @@map("Notification")
 }
 
@@ -206,8 +206,8 @@ model review {
   user_review_sellerIdTouser user     @relation("review_sellerIdTouser", fields: [sellerId], references: [id], map: "Review_sellerId_fkey")
 
   @@unique([buyerId, listingId], map: "Review_buyerId_listingId_key")
-  @@index([listingId], map: "Review_listingId_fkey")
-  @@index([sellerId], map: "Review_sellerId_fkey")
+  @@index([listingId])
+  @@index([sellerId])
   @@map("Review")
 }
 
