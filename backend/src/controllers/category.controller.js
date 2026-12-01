@@ -1,9 +1,9 @@
-const prisma = require("../lib/prisma");
+const { query } = require("../lib/db");
 
 const getCategories = async (req, res) => {
      console.log("GET CATEGORIES HIT");
     try {
-        const categories = await prisma.category.findMany();
+        const categories = (await query('SELECT * FROM "Category"')).rows;
 
         res.json(categories);
     } catch (error) {
@@ -19,12 +19,10 @@ const createCategory = async (req, res) => {
     try {
         const { name } = req.body;
 
-        const category =
-            await prisma.category.create({
-                data: {
-                    name,
-                },
-            });
+        const category = (await query(
+            'INSERT INTO "Category" ("name") VALUES ($1) RETURNING *',
+            [name]
+        )).rows[0];
 
         res.status(201).json(category);
     } catch (error) {

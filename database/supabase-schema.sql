@@ -1,3 +1,6 @@
+-- Apply once to an empty Supabase database. This schema script is not idempotent.
+-- If a type or table already exists, do not rerun it; use the existing schema.
+
 -- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "public";
 

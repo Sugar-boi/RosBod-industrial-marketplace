@@ -1,6 +1,6 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const prisma = require("../lib/prisma");
+const { query } = require("../lib/db");
 const { sendVerificationCode, sendPasswordResetCode } = require("../lib/mail");
 const { OAuth2Client } = require("google-auth-library");
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -32,26 +32,31 @@ const googleAuth = async (req, res) => {
         const email = payload.email;
         const name = payload.name || email.split("@")[0];
 
-        let user = await prisma.user.findUnique({
-            where: { email },
-        });
+        let user = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email]
+        )).rows[0];
 
         if (!user) {
             // New user via Google
             const chosenRole =
                 role === "SELLER" ? "SELLER" : "BUYER";
 
-            user = await prisma.user.create({
-                data: {
+            user = (await query(
+                `INSERT INTO "User"
+                    ("name", "email", "password", "role", "isEmailVerified", "isApproved", "verificationCode")
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)
+                 RETURNING *`,
+                [
                     name,
                     email,
-                    password: "", // Google users have no password
-                    role: chosenRole,
-                    isEmailVerified: true,
-                    isApproved: chosenRole === "SELLER" ? false : true,
-                    verificationCode: null,
-                },
-            });
+                    "",
+                    chosenRole,
+                    true,
+                    chosenRole !== "SELLER",
+                    null,
+                ]
+            )).rows[0];
         }
 
         // Existing user: already has role in DB — don't overwrite casually
@@ -84,9 +89,10 @@ const register = async (req, res) => {
     try {
         const { name, email, password, role, phone, whatsapp } = req.body;
 
-        const existingUser = await prisma.user.findUnique({
-            where: { email },
-        });
+        const existingUser = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email]
+        )).rows[0];
 
         if (existingUser) {
             return res.status(400).json({
@@ -100,19 +106,23 @@ const register = async (req, res) => {
             100000 + Math.random() * 900000
         ).toString();
 
-        const user = await prisma.user.create({
-            data: {
+        const user = (await query(
+            `INSERT INTO "User"
+                ("name", "email", "password", "phone", "whatsapp", "verificationCode", "isEmailVerified", "role", "isApproved")
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             RETURNING *`,
+            [
                 name,
                 email,
-                password: hashedPassword,
-                phone: phone || null,
-                whatsapp: whatsapp || null,
+                hashedPassword,
+                phone || null,
+                whatsapp || null,
                 verificationCode,
-                isEmailVerified: false,
-                role: role === "SELLER" ? "SELLER" : "BUYER",
-                isApproved: role === "SELLER" ? false : true,
-            },
-        });
+                false,
+                role === "SELLER" ? "SELLER" : "BUYER",
+                role !== "SELLER",
+            ]
+        )).rows[0];
 
         try {
             await sendVerificationCode(email, verificationCode, name);
@@ -139,9 +149,10 @@ const login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        const user = await prisma.user.findUnique({
-            where: { email: email.trim() },
-        });
+        const user = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email.trim()]
+        )).rows[0];
 
         if (!user) {
             return res.status(400).json({
@@ -204,9 +215,10 @@ const verifyEmail = async (req, res) => {
             });
         }
 
-        const user = await prisma.user.findUnique({
-            where: { email },
-        });
+        const user = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email]
+        )).rows[0];
 
         if (!user) {
             return res.status(404).json({
@@ -226,13 +238,13 @@ const verifyEmail = async (req, res) => {
             });
         }
 
-        const updated = await prisma.user.update({
-            where: { id: user.id },
-            data: {
-                isEmailVerified: true,
-                verificationCode: null,
-            },
-        });
+        const updated = (await query(
+            `UPDATE "User"
+             SET "isEmailVerified" = $1, "verificationCode" = $2
+             WHERE "id" = $3
+             RETURNING *`,
+            [true, null, user.id]
+        )).rows[0];
 
         const { password: _, ...safeUser } = updated;
 
@@ -250,9 +262,10 @@ const resendVerification = async (req, res) => {
     try {
         const { email } = req.body;
 
-        const user = await prisma.user.findUnique({
-            where: { email },
-        });
+        const user = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email]
+        )).rows[0];
 
         if (!user) {
             return res.status(404).json({
@@ -270,10 +283,10 @@ const resendVerification = async (req, res) => {
             100000 + Math.random() * 900000
         ).toString();
 
-        await prisma.user.update({
-            where: { id: user.id },
-            data: { verificationCode },
-        });
+        await query(
+            'UPDATE "User" SET "verificationCode" = $1 WHERE "id" = $2',
+            [verificationCode, user.id]
+        );
 
         await sendVerificationCode(email, verificationCode, user.name);
 
@@ -296,9 +309,10 @@ const forgotPassword = async (req, res) => {
             });
         }
 
-        const user = await prisma.user.findUnique({
-            where: { email },
-        });
+        const user = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email]
+        )).rows[0];
 
         // Don't reveal whether the email exists
         if (!user) {
@@ -312,10 +326,10 @@ const forgotPassword = async (req, res) => {
             100000 + Math.random() * 900000
         ).toString();
 
-        await prisma.user.update({
-            where: { id: user.id },
-            data: { verificationCode },
-        });
+        await query(
+            'UPDATE "User" SET "verificationCode" = $1 WHERE "id" = $2',
+            [verificationCode, user.id]
+        );
 
         try {
             await sendPasswordResetCode(email, verificationCode, user.name);
@@ -352,9 +366,10 @@ const resetPassword = async (req, res) => {
             });
         }
 
-        const user = await prisma.user.findUnique({
-            where: { email },
-        });
+        const user = (await query(
+            'SELECT * FROM "User" WHERE "email" = $1',
+            [email]
+        )).rows[0];
 
         if (!user || user.verificationCode !== String(code).trim()) {
             return res.status(400).json({
@@ -364,15 +379,12 @@ const resetPassword = async (req, res) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        await prisma.user.update({
-            where: { id: user.id },
-            data: {
-                password: hashedPassword,
-                verificationCode: null,
-                // optional: mark email verified if they could receive the code
-                isEmailVerified: true,
-            },
-        });
+        await query(
+            `UPDATE "User"
+             SET "password" = $1, "verificationCode" = $2, "isEmailVerified" = $3
+             WHERE "id" = $4`,
+            [hashedPassword, null, true, user.id]
+        );
 
         res.json({
             message: "Password reset successfully. You can now log in.",

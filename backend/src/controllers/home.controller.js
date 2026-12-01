@@ -1,29 +1,21 @@
-const prisma = require("../lib/prisma");
+const { query } = require("../lib/db");
 
 const getHomeStats = async (req, res) => {
     try {
-        const listings = await prisma.listing.count({
-            where: {
-                status: "APPROVED",
-            },
-        });
-
-        const sellers = await prisma.user.count({
-            where: {
-                role: "SELLER",
-                isApproved: true,
-            },
-        });
-
-        const auctions = await prisma.auction.count({
-            where: {
-                endDate: {
-                    gt: new Date(),
-                },
-            },
-        });
-
-        const categories = await prisma.category.count();
+        const [listingResult, sellerResult, auctionResult, categoryResult] =
+            await Promise.all([
+                query('SELECT COUNT(*) FROM "Listing" WHERE "status" = $1', ["APPROVED"]),
+                query(
+                    'SELECT COUNT(*) FROM "User" WHERE "role" = $1 AND "isApproved" = $2',
+                    ["SELLER", true]
+                ),
+                query('SELECT COUNT(*) FROM "Auction" WHERE "endDate" > $1', [new Date()]),
+                query('SELECT COUNT(*) FROM "Category"'),
+            ]);
+        const listings = Number(listingResult.rows[0].count);
+        const sellers = Number(sellerResult.rows[0].count);
+        const auctions = Number(auctionResult.rows[0].count);
+        const categories = Number(categoryResult.rows[0].count);
 
         res.json({
             listings,

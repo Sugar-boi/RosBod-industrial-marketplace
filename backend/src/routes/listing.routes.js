@@ -1,6 +1,6 @@
 const authMiddleware = require("../middleware/auth.middleware");
 const optionalAuth = require("../middleware/optionalAuth.middleware");
-const prisma = require("../lib/prisma");
+const { query } = require("../lib/db");
 const allowRoles = require("../middleware/role.middleware");
 const express = require("express");
 
@@ -36,14 +36,17 @@ router.put(
     async (req, res) => {
         const listingId = Number(req.params.id);
 
-        const updated = await prisma.listing.update({
-            where: { id: listingId },
-            data: {
-                isApproved: true,
-                status: "APPROVED",
-            }
-        });
-        res.json(updated);
+        const result = await query(
+            `UPDATE "Listing"
+             SET "isApproved" = true, "status" = $1
+             WHERE "id" = $2
+             RETURNING *`,
+            ["APPROVED", listingId],
+        );
+        if (result.rowCount === 0) {
+            throw new Error("Listing not found");
+        }
+        res.json(result.rows[0]);
     }
 );
 
@@ -60,17 +63,17 @@ router.put(
     async (req, res) => {
         const listingId = Number(req.params.id);
 
-        const updated = await prisma.listing.update({
-            where: {
-                id: listingId,
-            },
-            data: {
-                status: "REJECTED",
-                isApproved: false,
-            },
-        });
-
-        res.json(updated);
+        const result = await query(
+            `UPDATE "Listing"
+             SET "status" = $1, "isApproved" = false
+             WHERE "id" = $2
+             RETURNING *`,
+            ["REJECTED", listingId],
+        );
+        if (result.rowCount === 0) {
+            throw new Error("Listing not found");
+        }
+        res.json(result.rows[0]);
     }
 );
 router.post("/:id/view", recordListingView);

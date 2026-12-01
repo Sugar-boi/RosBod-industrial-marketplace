@@ -1,4 +1,4 @@
-const prisma = require("../lib/prisma");
+const { query } = require("../lib/db");
 const formatReview = (review) => {
   if (!review) return review;
 
@@ -23,15 +23,10 @@ const createReview = async (req, res) => {
       comment,
     } = req.body;
 
-    const listing = await prisma.listing.findUnique({
-      where: {
-        id: Number(listingId),
-      },
-      select: {
-        id: true,
-        sellerId: true,
-      },
-    });
+    const listing = (await query(
+      'SELECT "id", "sellerId" FROM "Listing" WHERE "id" = $1',
+      [Number(listingId)]
+    )).rows[0];
 
     if (!listing) {
       return res.status(404).json({
@@ -47,29 +42,22 @@ const createReview = async (req, res) => {
     console.log(req.user);
     console.log("buyerId:", buyerId);
 
-    const existingReview = await prisma.review.findUnique({
-      where: {
-        buyerId_listingId: {
-          buyerId,
-          listingId: listing.id,
-        },
-      },
-    });
+    const existingReview = (await query(
+      'SELECT "id" FROM "Review" WHERE "buyerId" = $1 AND "listingId" = $2',
+      [buyerId, listing.id]
+    )).rows[0];
     if (existingReview) {
       return res.status(400).json({
         message: "You have already reviewed this listing.",
       });
     }
 
-    const review = await prisma.review.create({
-      data: {
-        rating,
-        comment,
-        buyerId,
-        sellerId: listing.sellerId,
-        listingId: listing.id,
-      },
-    });
+    const review = (await query(
+      `INSERT INTO "Review" ("rating", "comment", "buyerId", "sellerId", "listingId")
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [rating, comment, buyerId, listing.sellerId, listing.id]
+    )).rows[0];
 
     res.status(201).json(review);
 
@@ -84,27 +72,18 @@ const createReview = async (req, res) => {
 
 const getListingReviews = async (req, res) => {
   try {
-    const reviews = await prisma.review.findMany({
-      where: {
-        listingId: Number(req.params.id),
-      },
-      include: {
-        user_review_buyerIdTouser: {
-          select: {
-            name: true,
-          },
-        },
-        listing: {
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const reviews = (await query(
+      `SELECT to_jsonb(r) || jsonb_build_object(
+          'user_review_buyerIdTouser', jsonb_build_object('name', buyer."name"),
+          'listing', jsonb_build_object('id', l."id", 'title', l."title")
+       ) AS review
+       FROM "Review" r
+       JOIN "User" buyer ON buyer."id" = r."buyerId"
+       JOIN "Listing" l ON l."id" = r."listingId"
+       WHERE r."listingId" = $1
+       ORDER BY r."createdAt" DESC`,
+      [Number(req.params.id)]
+    )).rows.map((row) => row.review);
 
     res.json(reviews.map(formatReview));
   } catch (err) {
@@ -118,27 +97,18 @@ const getListingReviews = async (req, res) => {
 
 const getSellerReviews = async (req, res) => {
   try {
-    const reviews = await prisma.review.findMany({
-      where: {
-        sellerId: Number(req.params.id),
-      },
-      include: {
-        user_review_buyerIdTouser: {
-          select: {
-            name: true,
-          },
-        },
-        listing: {
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const reviews = (await query(
+      `SELECT to_jsonb(r) || jsonb_build_object(
+          'user_review_buyerIdTouser', jsonb_build_object('name', buyer."name"),
+          'listing', jsonb_build_object('id', l."id", 'title', l."title")
+       ) AS review
+       FROM "Review" r
+       JOIN "User" buyer ON buyer."id" = r."buyerId"
+       JOIN "Listing" l ON l."id" = r."listingId"
+       WHERE r."sellerId" = $1
+       ORDER BY r."createdAt" DESC`,
+      [Number(req.params.id)]
+    )).rows.map((row) => row.review);
 
     res.json(reviews.map(formatReview));
   } catch (err) {

@@ -1,11 +1,8 @@
-const prisma = require("../lib/prisma");
+const { query, transaction } = require("../lib/db");
+
 const formatAuction = (auction) => {
     if (!auction) return auction;
-
-    // 1. Fix bids
     const bids = auction.bid || auction.bids || [];
-
-    // 2. Fix listing
     let listing = auction.listing || null;
     if (listing) {
         listing = {
@@ -13,437 +10,191 @@ const formatAuction = (auction) => {
             seller: listing.user || listing.seller || null,
             images: listing.listingimage || listing.images || [],
         };
-        // remove Prisma names so frontend doesn't get confused
         delete listing.user;
         delete listing.listingimage;
     }
-
-    return {
-        ...auction,
-        bid: undefined,
-        bids,
-        listing,
-    };
+    return { ...auction, bid: undefined, bids, listing };
 };
+
 const createAuction = async (req, res) => {
-    console.log("========== CREATE AUCTION HIT ==========");
-    console.log("BODY:", JSON.stringify(req.body, null, 2));
-    console.log("USER:", req.user);
-
     try {
-        const user = await prisma.user.findUnique({
-            where: { id: req.user.userId },
-        });
-
-        console.log("JWT USER ID:", req.user.userId);
-        console.log("DB USER:", user);
-
-        // 1) not logged in / user missing
-        if (!user) {
-            return res.status(401).json({
-                message: "Unauthorized",
-            });
-        }
-
-        // 2) seller not approved yet
+        const { rows: users } = await query(`SELECT * FROM "User" WHERE "id" = $1`, [req.user.userId]);
+        const user = users[0];
+        if (!user) return res.status(401).json({ message: "Unauthorized" });
         if (user.role === "SELLER" && !user.isApproved) {
-            return res.status(403).json({
-                message:
-                    "Your seller account is pending approval. You cannot create an auction yet.",
-            });
+            return res.status(403).json({ message: "Your seller account is pending approval. You cannot create an auction yet." });
         }
+
         const sellerId = req.user.userId;
+        const { auctionMode, listingId, title, description, price, categoryId, images, startingBid,
+            reservePrice, buyNowPrice, minimumIncrement, startDate, endDate, inspectionState,
+            inspectionCity, inspectionAddress, inspectionDate, paymentTerms, terms } = req.body;
 
-        const {
-            auctionMode,
-            listingId,
-            title,
-            description,
-            price,
-            categoryId,
-            images,
-            startingBid,
-            reservePrice,
-            buyNowPrice,
-            minimumIncrement,
-            startDate,
-            endDate,
-            inspectionState,
-            inspectionCity,
-            inspectionAddress,
-            inspectionDate,
-            paymentTerms,
-            terms,
-        } = req.body;
-
-        let listing = null;
-
-        /*
-        =========================
-        EXISTING LISTING MODE
-        =========================
-        */
-        if (auctionMode === "existing") {
-            // 1) LOAD listing first
-            listing = await prisma.listing.findUnique({
-                where: {
-                    id: Number(listingId),
-                },
-            });
-
-            if (!listing) {
-                return res.status(404).json({
-                    message: "Listing not found",
-                });
+        const result = await transaction(async (client) => {
+            let listing;
+            if (auctionMode === "existing") {
+                const listingResult = await client.query(`SELECT * FROM "Listing" WHERE "id" = $1`, [Number(listingId)]);
+                listing = listingResult.rows[0];
+                if (!listing) return { error: 404, body: { message: "Listing not found" } };
+                if (listing.sellerId !== sellerId) return { error: 403, body: { message: "This listing doesn't belong to you." } };
+                if (listing.isAuction) return { error: 400, body: { message: "This listing is already an auction." } };
+            } else if (auctionMode === "new") {
+                if (!title || !description || !price || !categoryId) {
+                    return { error: 400, body: { message: "New listing details are incomplete." } };
+                }
+                const listingResult = await client.query(
+                    `INSERT INTO "Listing" ("title","description","price","categoryId","sellerId","isAuction","isApproved","status")
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+                    [title, description, Number(price), Number(categoryId), sellerId, true, false, "PENDING"]
+                );
+                listing = listingResult.rows[0];
+                for (const imageUrl of (images || [])) {
+                    await client.query(
+                        `INSERT INTO "ListingImage" ("imageUrl","listingId") VALUES ($1,$2)`,
+                        [imageUrl, listing.id]
+                    );
+                }
+            } else {
+                return { error: 400, body: { message: "Invalid auction mode or listing data." } };
             }
 
-            if (listing.sellerId !== sellerId) {
-                return res.status(403).json({
-                    message: "This listing doesn't belong to you.",
-                });
+            const now = new Date();
+            const auctionResult = await client.query(
+                `INSERT INTO "Auction"
+                 ("listingId","startingBid","currentBid","reservePrice","buyNowPrice","minimumIncrement",
+                  "startDate","endDate","inspectionState","inspectionCity","inspectionAddress","inspectionDate",
+                  "paymentTerms","terms","updatedAt")
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+                [listing.id, Number(startingBid), Number(startingBid),
+                 reservePrice ? Number(reservePrice) : null, buyNowPrice ? Number(buyNowPrice) : null,
+                 Number(minimumIncrement), new Date(startDate), new Date(endDate),
+                 inspectionState, inspectionCity, inspectionAddress,
+                 inspectionDate ? new Date(inspectionDate) : null, paymentTerms, terms, now]
+            );
+            if (auctionMode === "existing") {
+                await client.query(
+                    `UPDATE "Listing" SET "isAuction"=$1,"status"=$2,"isApproved"=$3,"rejectReason"=$4 WHERE "id"=$5`,
+                    [true, "PENDING", false, null, listing.id]
+                );
             }
-
-            if (listing.isAuction) {
-                return res.status(400).json({
-                    message: "This listing is already an auction.",
-                });
-            }
-        }
-
-        /*
-        =========================
-        NEW LISTING MODE
-        =========================
-        */
-        if (auctionMode === "new") {
-            if (!title || !description || !price || !categoryId) {
-                return res.status(400).json({
-                    message: "New listing details are incomplete.",
-                });
-            }
-
-            listing = await prisma.listing.create({
-                data: {
-                    title,
-                    description,
-                    price: Number(price),
-                    categoryId: Number(categoryId),
-                    sellerId,
-                    isAuction: true,
-                    isApproved: false,
-                    status: "PENDING",
-                    listingimage: {
-                        create: (images || []).map((imageUrl) => ({
-                            imageUrl,
-                        })),
-                    },
-                },
-            });
-        }
-
-        if (!listing) {
-            return res.status(400).json({
-                message: "Invalid auction mode or listing data.",
-            });
-        }
-
-        console.log("LISTING OK:", listing.id, listing.title);
-
-        /*
-        =========================
-        CREATE AUCTION
-        =========================
-        */
-        const auction = await prisma.auction.create({
-            data: {
-                listingId: listing.id,
-                startingBid: Number(startingBid),
-                currentBid: Number(startingBid),
-                reservePrice: reservePrice ? Number(reservePrice) : null,
-                buyNowPrice: buyNowPrice ? Number(buyNowPrice) : null,
-                minimumIncrement: Number(minimumIncrement),
-                startDate: new Date(startDate),
-                endDate: new Date(endDate),
-                inspectionState,
-                inspectionCity,
-                inspectionAddress,
-                inspectionDate: inspectionDate
-                    ? new Date(inspectionDate)
-                    : null,
-                paymentTerms,
-                terms,
-                updatedAt: new Date(),
-            },
+            return { auction: auctionResult.rows[0] };
         });
 
-        /*
-        =========================
-        EXISTING → back to PENDING
-        =========================
-        */
-        if (auctionMode === "existing") {
-            await prisma.listing.update({
-                where: {
-                    id: listing.id,
-                },
-                data: {
-                    isAuction: true,
-                    status: "PENDING",
-                    isApproved: false,
-                    rejectReason: null,
-                },
-            });
-        }
-
-        res.status(201).json({
-            message: "Auction submitted for admin approval.",
-            auction,
-        });
+        if (result.error) return res.status(result.error).json(result.body);
+        res.status(201).json({ message: "Auction submitted for admin approval.", auction: result.auction });
     } catch (error) {
         console.error("CREATE AUCTION ERROR:", error);
-        console.error("ERROR MESSAGE:", error.message);
-        console.error("ERROR CODE:", error.code);
-        console.error("ERROR META:", error.meta);
-
-        res.status(500).json({
-            message: "Server Error",
-            error: error.message,
-            code: error.code || null,
-        });
+        res.status(500).json({ message: "Server Error", error: error.message, code: error.code || null });
     }
 };
 
 const placeBid = async (req, res) => {
     try {
         const auctionId = Number(req.params.id);
-        const { amount } = req.body;
         const bidderId = req.user.userId;
+        const bidAmount = Number(req.body.amount);
 
-        const auction =
-            await prisma.auction.findUnique({
-                where: {
-                    id: auctionId,
-                },
-                include: {
-                    listing: {
-                        include: {
-                            listingimage: true,
-                            user: true,
-                            category: true,
-                        },
-                    },
+        const result = await transaction(async (client) => {
+            const auctionResult = await client.query(`
+                SELECT a.*, to_jsonb(l) AS "listing"
+                FROM "Auction" a JOIN "Listing" l ON l."id" = a."listingId"
+                WHERE a."id" = $1 FOR UPDATE OF a
+            `, [auctionId]);
+            const auction = auctionResult.rows[0];
+            if (!auction) return { error: 404, body: { message: "Auction not found" } };
+            const listing = auction.listing;
+            if (listing.sellerId === bidderId) return { error: 403, body: { message: "You cannot bid on your own auction." } };
+            if (new Date() < auction.startDate) return { error: 400, body: { message: "Auction has not started yet." } };
+            if (new Date() > auction.endDate) return { error: 400, body: { message: "Auction has ended" } };
+            if (auction.status !== "LIVE") return { error: 400, body: { message: "Auction is not currently live." } };
 
-                    bid: {
-                        include: {
-                            user: true,
-                        },
-                        orderBy: {
-                            amount: "desc",
-                        },
-                    },
-                }
-            });
+            const minimumAllowed = auction.currentBid + auction.minimumIncrement;
+            if (bidAmount < minimumAllowed) return { error: 400, body: { message: `Minimum bid is ${minimumAllowed.toLocaleString()}` } };
 
-        if (!auction) {
-            return res.status(404).json({
-                message: "Auction not found",
-            });
-        }
-
-        if (auction.listing.sellerId === bidderId) {
-            return res.status(403).json({
-                message: "You cannot bid on your own auction.",
-            });
-        }
-
-        if (new Date() < auction.startDate) {
-            return res.status(400).json({
-                message: "Auction has not started yet.",
-            });
-        }
-
-        if (new Date() > auction.endDate) {
-            return res.status(400).json({
-                message: "Auction has ended",
-            });
-        }
-        if (auction.status !== "LIVE") {
-            return res.status(400).json({
-                message: "Auction is not currently live.",
-            });
-        }
-
-        const bidAmount = Number(amount);
-
-        const minimumAllowed =
-            auction.currentBid +
-            auction.minimumIncrement;
-
-        if (bidAmount < minimumAllowed) {
-            return res.status(400).json({
-                message: `Minimum bid is ${minimumAllowed.toLocaleString()}`,
-            });
-        }
-
-        const previousHighestBid = await prisma.bid.findFirst({
-            where: {
-                auctionId,
-            },
-            orderBy: {
-                amount: "desc",
-            },
+            const previousResult = await client.query(
+                `SELECT * FROM "Bid" WHERE "auctionId" = $1 ORDER BY "amount" DESC LIMIT 1`,
+                [auctionId]
+            );
+            const previousHighestBid = previousResult.rows[0];
+            const bidResult = await client.query(
+                `INSERT INTO "Bid" ("amount","auctionId","userId") VALUES ($1,$2,$3) RETURNING *`,
+                [bidAmount, auctionId, bidderId]
+            );
+            await client.query(`UPDATE "Auction" SET "currentBid"=$1,"updatedAt"=$2 WHERE "id"=$3`,
+                [bidAmount, new Date(), auctionId]);
+            await client.query(
+                `INSERT INTO "Notification" ("userId","listingId","auctionId","type","message")
+                 VALUES ($1,$2,$3,$4,$5)`,
+                [listing.sellerId, listing.id, auction.id, "NEW_BID", `A new bid has been placed on "${listing.title}".`]
+            );
+            if (previousHighestBid && previousHighestBid.userId !== bidderId) {
+                await client.query(
+                    `INSERT INTO "Notification" ("userId","listingId","auctionId","type","message")
+                     VALUES ($1,$2,$3,$4,$5)`,
+                    [previousHighestBid.userId, listing.id, auction.id, "OUTBID", `You've been outbid on "${listing.title}".`]
+                );
+            }
+            return { bid: bidResult.rows[0] };
         });
-
-        const bid = await prisma.bid.create({
-            data: {
-                amount: bidAmount,
-                auctionId,
-                userId: bidderId,
-            },
-        });
-
-        await prisma.auction.update({
-            where: {
-                id: auctionId,
-            },
-            data: {
-                currentBid: bidAmount,
-            },
-        });
-
-        await prisma.notification.create({
-            data: {
-                userId: auction.listing.sellerId,
-                listingId: auction.listing.id,
-                auctionId: auction.id,
-                type: "NEW_BID",
-                message: `A new bid has been placed on "${auction.listing.title}".`,
-            },
-        });
-
-        if (
-            previousHighestBid &&
-            previousHighestBid.userId !== req.user.userId
-        ) {
-            await prisma.notification.create({
-                data: {
-                    userId: previousHighestBid.userId,
-                    listingId: auction.listing.id,
-                    auctionId: auction.id,
-                    type: "OUTBID",
-                    message: `You've been outbid on "${auction.listing.title}".`,
-                },
-            });
-        }
-
-
-        res.status(201).json(bid);
+        if (result.error) return res.status(result.error).json(result.body);
+        res.status(201).json(result.bid);
     } catch (error) {
         console.error(error);
-
-        res.status(500).json({
-            message: "Server Error",
-        });
+        res.status(500).json({ message: "Server Error" });
     }
 };
 
 const getAuction = async (req, res) => {
-    console.log("========== GET AUCTION HIT ==========", req.params.id);
     try {
-
-        const auction = await prisma.auction.findUnique({
-
-            where: {
-                id: Number(req.params.id),
-            },
-
-            include: {
-                listing: {
-                    include: {
-                        listingimage: true,
-                        user: true,
-                        category: true,
-                    },
-                },
-
-                bid: {
-                    include: {
-                        user: true,
-                    },
-                    orderBy: {
-                        amount: "desc",
-                    },
-                },
-            }
-
-        });
-
-        if (!auction) {
-
-            return res.status(404).json({
-                message: "Auction not found",
-            });
-
-        }
-
-        res.json(formatAuction(auction));
-
+        const auctionId = Number(req.params.id);
+        const { rows } = await query(`
+            SELECT a.*,
+                   jsonb_build_object(
+                     'id',l."id",'title',l."title",'description',l."description",'price',l."price",
+                     'isAuction',l."isAuction",'sellerId',l."sellerId",'categoryId',l."categoryId",
+                     'isApproved',l."isApproved",'createdAt',l."createdAt",'rejectReason',l."rejectReason",
+                     'status',l."status",'isSold',l."isSold",'soldAt',l."soldAt",
+                     'listingimage',COALESCE((SELECT json_agg(i) FROM "ListingImage" i WHERE i."listingId"=l."id"),'[]'::json),
+                     'user',to_jsonb(u),'category',to_jsonb(c)
+                   ) AS "listing",
+                   COALESCE((SELECT json_agg(
+                       jsonb_build_object('id',b."id",'amount',b."amount",'auctionId',b."auctionId",'createdAt',b."createdAt",'userId',b."userId",'user',to_jsonb(bu))
+                       ORDER BY b."amount" DESC
+                   ) FROM "Bid" b JOIN "User" bu ON bu."id"=b."userId" WHERE b."auctionId"=a."id"),'[]'::json) AS "bid"
+            FROM "Auction" a JOIN "Listing" l ON l."id"=a."listingId"
+            JOIN "User" u ON u."id"=l."sellerId" JOIN "Category" c ON c."id"=l."categoryId"
+            WHERE a."id"=$1
+        `, [auctionId]);
+        if (!rows[0]) return res.status(404).json({ message: "Auction not found" });
+        res.json(formatAuction(rows[0]));
     } catch (err) {
-
         console.error(err);
-
-        res.status(500).json({
-            message: "Server Error",
-        });
-
+        res.status(500).json({ message: "Server Error" });
     }
-
 };
 
 const getAuctions = async (req, res) => {
     try {
-
-        const auctions =
-            await prisma.auction.findMany({
-                where: {
-                    listing: {
-                        isApproved: true,
-                        status: "APPROVED",
-                    },
-                },
-
-                include: {
-                    listing: {
-                        include: {
-                            listingimage: true,
-                            category: true,
-                            user: true,
-                        },
-                    },
-                },
-
-                orderBy: {
-                    createdAt: "desc",
-                },
-
-            });
-
-        res.json(auctions.map(formatAuction));
-
+        const { rows } = await query(`
+            SELECT a.*,
+                   jsonb_build_object(
+                     'id',l."id",'title',l."title",'description',l."description",'price',l."price",
+                     'isAuction',l."isAuction",'sellerId',l."sellerId",'categoryId',l."categoryId",
+                     'isApproved',l."isApproved",'createdAt',l."createdAt",'rejectReason',l."rejectReason",
+                     'status',l."status",'isSold',l."isSold",'soldAt',l."soldAt",
+                     'listingimage',COALESCE((SELECT json_agg(i) FROM "ListingImage" i WHERE i."listingId"=l."id"),'[]'::json),
+                     'category',to_jsonb(c),'user',to_jsonb(u)
+                   ) AS "listing"
+            FROM "Auction" a JOIN "Listing" l ON l."id"=a."listingId"
+            JOIN "User" u ON u."id"=l."sellerId" JOIN "Category" c ON c."id"=l."categoryId"
+            WHERE l."isApproved"=$1 AND l."status"=$2
+            ORDER BY a."createdAt" DESC
+        `, [true, "APPROVED"]);
+        res.json(rows.map(formatAuction));
     } catch (err) {
-
         console.error(err);
-
-        res.status(500).json({
-            message: "Server Error",
-        });
-
+        res.status(500).json({ message: "Server Error" });
     }
 };
 
-module.exports = {
-    createAuction,
-    placeBid,
-    getAuction,
-    getAuctions,
-};
+module.exports = { createAuction, placeBid, getAuction, getAuctions };

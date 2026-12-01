@@ -1,4 +1,5 @@
-const prisma = require("../lib/prisma");
+const { query, transaction } = require("../lib/db");
+
 const formatListing = (listing) => {
     if (!listing) return listing;
 
@@ -15,35 +16,135 @@ const formatListing = (listing) => {
     };
 };
 
-// helper at top of the file (optional but clean)
-const toFloat = (v) =>
-    v === "" || v === null || v === undefined || Number.isNaN(Number(v))
+const toFloat = (value) =>
+    value === "" || value === null || value === undefined || Number.isNaN(Number(value))
         ? null
-        : Number(v);
+        : Number(value);
 
-const toInt = (v) => {
-    const n = toFloat(v);
-    return n === null ? null : Math.trunc(n);
+const toInt = (value) => {
+    const number = toFloat(value);
+    return number === null ? null : Math.trunc(number);
+};
+
+const listingSelect = ({
+    user = false,
+    category = false,
+    images = false,
+    equipment = false,
+    property = false,
+    quarry = false,
+    sparePart = false,
+    auction = false,
+    bids = false,
+    userSummary = false,
+} = {}) => {
+    const selections = [];
+
+    if (userSummary) {
+        selections.push(`(
+            SELECT jsonb_build_object(
+                'id', u."id",
+                'name', u."name",
+                'isApproved', u."isApproved"
+            )
+            FROM "User" u
+            WHERE u."id" = l."sellerId"
+        ) AS "user"`);
+    } else if (user) {
+        selections.push(`(
+            SELECT to_jsonb(u)
+            FROM "User" u
+            WHERE u."id" = l."sellerId"
+        ) AS "user"`);
+    }
+
+    if (category) {
+        selections.push(`(
+            SELECT to_jsonb(c) || jsonb_build_object(
+                'category',
+                CASE WHEN parent."id" IS NULL THEN NULL ELSE to_jsonb(parent) END
+            )
+            FROM "Category" c
+            LEFT JOIN "Category" parent ON parent."id" = c."parentId"
+            WHERE c."id" = l."categoryId"
+        ) AS "category"`);
+    }
+
+    if (images) {
+        selections.push(`COALESCE((
+            SELECT jsonb_agg(to_jsonb(li) ORDER BY li."id")
+            FROM "ListingImage" li
+            WHERE li."listingId" = l."id"
+        ), '[]'::jsonb) AS "listingimage"`);
+    }
+
+    for (const [enabled, table, alias] of [
+        [equipment, "EquipmentDetails", "equipmentDetails"],
+        [property, "PropertyDetails", "propertyDetails"],
+        [quarry, "QuarryDetails", "quarryDetails"],
+        [sparePart, "SparePartDetails", "sparepartDetails"],
+    ]) {
+        if (enabled) {
+            selections.push(`(
+                SELECT to_jsonb(details)
+                FROM "${table}" details
+                WHERE details."listingId" = l."id"
+            ) AS "${alias}"`);
+        }
+    }
+
+    if (auction) {
+        if (bids) {
+            selections.push(`(
+                SELECT to_jsonb(a) || jsonb_build_object(
+                    'bid',
+                    COALESCE((
+                        SELECT jsonb_agg(to_jsonb(bid))
+                        FROM "Bid" bid
+                        WHERE bid."auctionId" = a."id"
+                    ), '[]'::jsonb)
+                )
+                FROM "Auction" a
+                WHERE a."listingId" = l."id"
+            ) AS "auction"`);
+        } else {
+            selections.push(`(
+                SELECT to_jsonb(a)
+                FROM "Auction" a
+                WHERE a."listingId" = l."id"
+            ) AS "auction"`);
+        }
+    }
+
+    return `SELECT l.*${selections.length ? `,\n${selections.join(",\n")}` : ""}
+        FROM "Listing" l`;
+};
+
+const FULL_LISTING_RELATIONS = {
+    user: true,
+    category: true,
+    images: true,
+    equipment: true,
+    property: true,
+    quarry: true,
+    sparePart: true,
 };
 
 const createListing = async (req, res) => {
     try {
-        // fetch user from JWT
-        const user = await prisma.user.findUnique({
-            where: { id: req.user.userId },
-        });
+        const userResult = await query(
+            `SELECT * FROM "User" WHERE "id" = $1`,
+            [req.user.userId],
+        );
+        const user = userResult.rows[0];
 
         console.log("JWT USER ID:", req.user.userId);
         console.log("DB USER:", user);
 
-        // 1) not logged in / user missing
         if (!user) {
-            return res.status(401).json({
-                message: "Unauthorized",
-            });
+            return res.status(401).json({ message: "Unauthorized" });
         }
 
-        // prevent unapproved sellers from creating listings
         if (user.role === "SELLER" && !user.isApproved) {
             return res.status(403).json({
                 message:
@@ -58,258 +159,196 @@ const createListing = async (req, res) => {
             images,
             categoryId,
             isAuction,
-
             equipment,
             property,
             quarry,
             sparePart,
-
         } = req.body;
 
         console.log("REQ BODY:", req.body);
         console.log("CATEGORY ID:", categoryId);
 
-        const listing = await prisma.listing.create({
-            data: {
-                title,
-                description,
-                price,
-                sellerId: user.id,
-                categoryId,
-                isAuction,
-                isApproved: false,
+        const listing = await transaction(async (client) => {
+            const inserted = await client.query(
+                `INSERT INTO "Listing"
+                    ("title", "description", "price", "sellerId", "categoryId", "isAuction", "isApproved")
+                 VALUES ($1, $2, $3, $4, $5, $6, false)
+                 RETURNING *`,
+                [
+                    title,
+                    description,
+                    price,
+                    user.id,
+                    categoryId,
+                    isAuction === undefined ? false : isAuction,
+                ],
+            );
+            const createdListing = inserted.rows[0];
+            const listingId = createdListing.id;
 
-                listingimage: {
-                    create: Array.isArray(images)
-                        ? images.map((url) => ({
-                            imageUrl: url,
-                        }))
-                        : [],
-                },
-            },
+            if (Array.isArray(images)) {
+                for (const imageUrl of images) {
+                    await client.query(
+                        `INSERT INTO "ListingImage" ("imageUrl", "listingId")
+                         VALUES ($1, $2)`,
+                        [imageUrl, listingId],
+                    );
+                }
+            }
 
-            include: {
-                listingimage: true,
-            },
+            const categoryResult = await client.query(
+                `SELECT parent."name" AS "parentName"
+                 FROM "Category" category
+                 LEFT JOIN "Category" parent ON parent."id" = category."parentId"
+                 WHERE category."id" = $1`,
+                [Number(categoryId)],
+            );
+            const categoryGroup = categoryResult.rows[0]?.parentName;
+
+            if (categoryGroup === "Equipment" && equipment) {
+                await client.query(
+                    `INSERT INTO "EquipmentDetails"
+                        ("listingId", "brand", "model", "year", "operatingHours", "bucketCapacity",
+                         "serialNumber", "condition", "state", "city", "mechanicalCondition", "hydraulicCondition")
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                    [
+                        listingId,
+                        equipment.brand,
+                        equipment.model,
+                        toInt(equipment.year),
+                        toInt(equipment.operatingHours),
+                        equipment.bucketCapacity,
+                        equipment.serialNumber,
+                        equipment.condition,
+                        equipment.state,
+                        equipment.city,
+                        equipment.mechanicalCondition,
+                        equipment.hydraulicCondition,
+                    ],
+                );
+            }
+
+            if (categoryGroup === "Properties" && property) {
+                await client.query(
+                    `INSERT INTO "PropertyDetails"
+                        ("listingId", "propertyType", "plotSize", "plotUnit", "bedrooms", "bathrooms",
+                         "floors", "parkingSpaces", "warehouseSize", "factorySize", "powerSupply",
+                         "officeSpace", "titleDocument", "roadAccess", "state", "city", "address")
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+                    [
+                        listingId,
+                        property.propertyType,
+                        toFloat(property.plotSize),
+                        property.plotUnit,
+                        toInt(property.bedrooms),
+                        toInt(property.bathrooms),
+                        toInt(property.floors),
+                        toInt(property.parkingSpaces),
+                        toFloat(property.warehouseSize),
+                        toFloat(property.factorySize),
+                        property.powerSupply,
+                        property.officeSpace,
+                        property.titleDocument,
+                        property.roadAccess,
+                        property.state,
+                        property.city,
+                        property.address,
+                    ],
+                );
+            }
+
+            if (categoryGroup === "Quarry" && quarry) {
+                await client.query(
+                    `INSERT INTO "QuarryDetails"
+                        ("listingId", "quarryType", "reserveEstimate", "productionCapacity",
+                         "miningLicense", "state", "city")
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                    [
+                        listingId,
+                        quarry.quarryType || null,
+                        quarry.reserveEstimate !== " " && quarry.reserveEstimate != null
+                            ? toFloat(quarry.reserveEstimate)
+                            : null,
+                        quarry.productionCapacity || null,
+                        quarry.miningLicense || null,
+                        quarry.state || null,
+                        quarry.city || null,
+                    ],
+                );
+            }
+
+            if (categoryGroup === "Spare Parts" && sparePart) {
+                await client.query(
+                    `INSERT INTO "SparePartDetails"
+                        ("listingId", "partName", "brand", "model", "partNumber", "quantity",
+                         "condition", "state", "city")
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+                    [
+                        listingId,
+                        sparePart.partName,
+                        sparePart.brand,
+                        sparePart.model,
+                        sparePart.partNumber,
+                        toInt(sparePart.quantity),
+                        sparePart.condition,
+                        sparePart.state,
+                        sparePart.city,
+                    ],
+                );
+            }
+
+            await client.query(
+                `INSERT INTO "Notification" ("userId", "message")
+                 SELECT "id", $1 FROM "User" WHERE "role" = 'ADMIN'::"user_role"`,
+                [`${createdListing.title} is awaiting approval`],
+            );
+
+            if (isAuction) {
+                const startDate = new Date();
+                const endDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+                await client.query(
+                    `INSERT INTO "Auction"
+                        ("listingId", "startingBid", "currentBid", "startDate", "endDate", "updatedAt")
+                     VALUES ($1, $2, $2, $3, $4, $3)`,
+                    [listingId, price, startDate, endDate],
+                );
+            }
+
+            const imageResult = await client.query(
+                `SELECT * FROM "ListingImage" WHERE "listingId" = $1 ORDER BY "id"`,
+                [listingId],
+            );
+            createdListing.listingimage = imageResult.rows;
+            return createdListing;
         });
 
-        // const responseListing = {
-        //     ...listing,
-        //     images: listing.listingimage,
-        //     listingimage: undefined,
-        // };
-
-        // res.status(201).json(responseListing);
-
-        const category = await prisma.category.findUnique({
-            where: {
-                id: Number(categoryId),
-            },
-        });
-        const parentCategory = category?.parentId
-            ? await prisma.category.findUnique({
-                where: {
-                    id: category.parentId,
-                },
-            })
-            : null;
-
-        const categoryGroup = parentCategory?.name;
-
-        if (categoryGroup === "Equipment") {
-            if (equipment) {
-                await prisma.equipmentDetails.create({
-                    data: {
-                        listingId: listing.id,
-
-                        brand: equipment.brand,
-                        model: equipment.model,
-                        year: toInt(equipment.year),
-
-                        operatingHours: toInt(equipment.operatingHours),
-
-                        bucketCapacity: equipment.bucketCapacity,
-
-                        serialNumber: equipment.serialNumber,
-
-                        condition: equipment.condition,
-
-                        state: equipment.state,
-                        city: equipment.city,
-
-                        mechanicalCondition:
-                            equipment.mechanicalCondition,
-
-                        hydraulicCondition:
-                            equipment.hydraulicCondition,
-                    },
-                });
-            }
-        }
-        if (categoryGroup === "Properties") {
-            if (property) {
-                await prisma.propertyDetails.create({
-                    data: {
-                        listingId: listing.id,
-
-                        propertyType:
-                            property.propertyType,
-
-                        plotSize: toFloat(property.plotSize),
-
-                        plotUnit:
-                            property.plotUnit,
-
-                        bedrooms: toInt(property.bedrooms),
-
-                        bathrooms:
-                            toInt(property.bathrooms),
-
-                        floors:
-                            toInt(property.floors),
-
-                        parkingSpaces:
-                            toInt(property.parkingSpaces),
-
-                        warehouseSize:
-                            toFloat(property.warehouseSize),
-
-                        factorySize:
-                            toFloat(property.factorySize),
-
-                        powerSupply:
-                            property.powerSupply,
-
-                        officeSpace:
-                            property.officeSpace,
-
-                        titleDocument:
-                            property.titleDocument,
-
-                        roadAccess:
-                            property.roadAccess,
-
-                        state:
-                            property.state,
-
-                        city:
-                            property.city,
-
-                        address:
-                            property.address,
-                    },
-                });
-            }
-        }
-        if (categoryGroup === "Quarry") {
-            if (quarry) {
-                await prisma.quarryDetails.create({
-                    data: {
-                        listingId: listing.id,
-
-                        quarryType:
-                            quarry.quarryType || null
-                        ,
-
-                        reserveEstimate:
-                            quarry.reserveEstimate !== " " && quarry.reserveEstimate != null
-                                ? toFloat(quarry.reserveEstimate)
-                                : null,
-
-                        productionCapacity:
-                            quarry.productionCapacity || null,
-
-                        miningLicense:
-                            quarry.miningLicense || null,
-
-                        state:
-                            quarry.state || null,
-
-                        city:
-                            quarry.city || null,
-                    },
-                });
-            }
-        } if (categoryGroup === "Spare Parts") {
-            if (sparePart) {
-                await prisma.sparepartDetails.create({
-                    data: {
-                        listingId: listing.id,
-
-                        partName: sparePart.partName,
-                        brand: sparePart.brand,
-                        model: sparePart.model,
-                        partNumber: sparePart.partNumber,
-                        quantity: toInt(sparePart.quantity),
-                        condition: sparePart.condition,
-                        state: sparePart.state,
-                        city: sparePart.city,
-                    },
-                });
-            }
-        }
-
-        const admins =
-            await prisma.user.findMany({
-                where: {
-                    role: "ADMIN",
-                },
-            });
-
-        for (const admin of admins) {
-            await prisma.notification.create({
-                data: {
-                    userId: admin.id,
-                    message: `${listing.title} is awaiting approval`,
-                },
-            });
-        }
-
-
-        if (isAuction) {
-            await prisma.auction.create({
-                data: {
-                    listingId: listing.id,
-                    startingBid: price,
-                    currentBid: price,
-                    startDate: new Date(),
-                    endDate: new Date(
-                        Date.now() + 7 * 24 * 60 * 60 * 1000
-                    ),
-                    updatedAt: new Date(),
-                },
-            });
-        }
         const responseListing = formatListing(listing);
-
         console.log("RETURNING LISTING:");
         console.log(responseListing);
-
         return res.status(201).json(responseListing);
     } catch (error) {
         console.error(error);
-        res.status(500).json({
-            message: "Server Error",
-        });
+        res.status(500).json({ message: "Server Error" });
     }
 };
 
 const recordListingView = async (req, res) => {
     try {
         const listingId = Number(req.params.id);
-
-        const listing = await prisma.listing.findUnique({
-            where: { id: listingId },
-        });
+        const listingResult = await query(
+            `SELECT * FROM "Listing" WHERE "id" = $1`,
+            [listingId],
+        );
+        const listing = listingResult.rows[0];
 
         if (!listing || !listing.isApproved) {
             return res.status(404).json({ message: "Listing not found" });
         }
 
-        await prisma.listingView.create({
-            data: { listingId },
-        });
-
+        await query(
+            `INSERT INTO "listingView" ("listingId") VALUES ($1)`,
+            [listingId],
+        );
         res.json({ ok: true });
     } catch (error) {
         console.error(error);
@@ -319,427 +358,172 @@ const recordListingView = async (req, res) => {
 
 const getMyListings = async (req, res) => {
     try {
-        const userId = req.user.userId;
-
-        const listings = await prisma.listing.findMany({
-            where: {
-                sellerId: userId,
-            },
-
-            include: {
-                category: {
-                    include: {
-                        category: true,
-                    },
-                },
-
-                listingimage: true,
-                auction: true,
-            },
-
-            orderBy: {
-                createdAt: "desc",
-            },
+        const sql = listingSelect({
+            category: true,
+            images: true,
+            auction: true,
         });
-
-        res.status(200).json(
-            listings.map(formatListing)
+        const result = await query(
+            `${sql}
+             WHERE l."sellerId" = $1
+             ORDER BY l."createdAt" DESC`,
+            [req.user.userId],
         );
-
+        res.status(200).json(result.rows.map(formatListing));
     } catch (error) {
-
-        console.error(
-            "GET MY LISTINGS ERROR:",
-            error
-        );
-
-        res.status(500).json({
-            message: "Server Error",
-        });
-
+        console.error("GET MY LISTINGS ERROR:", error);
+        res.status(500).json({ message: "Server Error" });
     }
 };
 
-
 const getListings = async (req, res) => {
     try {
-        const {
-            search,
-            categoryId,
-            sort,
-        } = req.query;
-
-        const where = {
-            isApproved: true,
-        };
+        const { search, categoryId, sort } = req.query;
+        const values = [];
+        const conditions = ['l."isApproved" = true'];
 
         if (search) {
-            where.title = {
-                contains: search,
-            };
+            values.push(search);
+            conditions.push(`l."title" LIKE '%' || $${values.length} || '%'`);
         }
 
         if (categoryId) {
-            where.categoryId =
-                Number(categoryId);
+            values.push(Number(categoryId));
+            conditions.push(`l."categoryId" = $${values.length}`);
         }
-        let orderBy = {
-            createdAt: "desc",
+
+        const sortColumns = {
+            oldest: 'l."createdAt" ASC',
+            priceAsc: 'l."price" ASC',
+            priceDesc: 'l."price" DESC',
         };
-
-        if (sort === "oldest") {
-            orderBy = {
-                createdAt: "asc",
-            };
-        }
-
-        if (sort === "priceAsc") {
-            orderBy = {
-                price: "asc",
-            };
-        }
-
-        if (sort === "priceDesc") {
-            orderBy = {
-                price: "desc",
-            };
-        }
-
-        // const listings = await prisma.listing.findMany({
-        //     where,
-        //     include: {
-        //         user: true,
-        //         category: {
-        //             include: {
-        //                 category: true,
-        //             },
-        //         },
-        //         listingimage: true,
-        //         equipmentDetails: true,
-        //         propertyDetails: true,
-        //         quarryDetails: true,
-        //         sparepartDetails: true,
-        //         auction: {
-        //             include: {
-        //                 bid: true,
-        //             },
-        //         },
-        //     },
-        //     orderBy,
-        // });
-        const listings = await prisma.listing.findMany({
-            where,
-            include: {
-                user: true,
-
-                category: {
-                    include: {
-                        category: true,
-                    },
-                },
-
-                listingimage: true,
-
-                equipmentDetails: true,
-                propertyDetails: true,
-                quarryDetails: true,
-                sparepartDetails: true,
-
-                auction: {
-                    include: {
-                        bid: true,
-                    },
-                },
-            },
-
-            orderBy,
-        });
-
-
-
-        res.json(
-            listings.map(formatListing)
+        const orderBy = sortColumns[sort] || 'l."createdAt" DESC';
+        const result = await query(
+            `${listingSelect({ ...FULL_LISTING_RELATIONS, auction: true, bids: true })}
+             WHERE ${conditions.join(" AND ")}
+             ORDER BY ${orderBy}`,
+            values,
         );
+        res.json(result.rows.map(formatListing));
     } catch (error) {
         console.error(error);
-
-        res.status(500).json({
-            message: "Server Error",
-        });
+        res.status(500).json({ message: "Server Error" });
     }
 };
 
 const getRelatedListings = async (req, res) => {
     try {
-        const listingId =
-            Number(req.params.id);
-
-        const listing =
-            await prisma.listing.findUnique({
-                where: {
-                    id: listingId,
-                },
-                select: {
-                    id: true,
-                    categoryId: true,
-                },
-            });
+        const listingId = Number(req.params.id);
+        const listingResult = await query(
+            `SELECT "id", "categoryId" FROM "Listing" WHERE "id" = $1`,
+            [listingId],
+        );
+        const listing = listingResult.rows[0];
 
         if (!listing) {
-            return res.status(404).json({
-                message:
-                    "Listing not found",
-            });
+            return res.status(404).json({ message: "Listing not found" });
         }
 
-        const includeData = {
-            user: true,
-            listingimage: true,
-
-            category: {
-                include: {
-                    category: true,
-                },
-            },
-
-            equipmentDetails: true,
-
-            propertyDetails: true,
-
-            quarryDetails: true,
-
-            sparepartDetails: true,
-
-            auction: true,
-        };
-
-        /*
-        First:
-        Get listings from the same category.
-        */
-
-        const sameCategoryListings =
-            await prisma.listing.findMany({
-                where: {
-                    id: {
-                        not:
-                            listing.id,
-                    },
-
-                    isApproved:
-                        true,
-
-                    isSold:
-                        false,
-
-                    categoryId:
-                        listing.categoryId,
-                },
-
-                include:
-                    includeData,
-
-                take: 4,
-
-                orderBy: {
-                    createdAt:
-                        "desc",
-                },
-            });
-
-        /*
-        If we already have 4,
-        return them.
-        */
+        const select = listingSelect({ ...FULL_LISTING_RELATIONS, auction: true });
+        const sameCategoryResult = await query(
+            `${select}
+             WHERE l."id" <> $1
+               AND l."isApproved" = true
+               AND l."isSold" = false
+               AND l."categoryId" = $2
+             ORDER BY l."createdAt" DESC
+             LIMIT 4`,
+            [listing.id, listing.categoryId],
+        );
+        const sameCategoryListings = sameCategoryResult.rows;
 
         if (sameCategoryListings.length >= 4) {
-            return res.json(
-                sameCategoryListings.map(formatListing)
-            );
+            return res.json(sameCategoryListings.map(formatListing));
         }
 
-        /*
-        Calculate how many more
-        listings are needed.
-        */
-
-        const remainingCount =
-            4 -
-            sameCategoryListings.length;
-
-        /*
-        Get other approved listings
-        from different categories.
-        */
-
-        const fallbackListings =
-            await prisma.listing.findMany({
-                where: {
-                    id: {
-                        notIn: [
-                            listing.id,
-
-                            ...sameCategoryListings.map(
-                                (
-                                    relatedListing
-                                ) =>
-                                    relatedListing.id
-                            ),
-                        ],
-                    },
-
-                    isApproved:
-                        true,
-
-                    isSold:
-                        false,
-                },
-
-                include:
-                    includeData,
-
-                take:
-                    remainingCount,
-
-                orderBy: {
-                    createdAt:
-                        "desc",
-                },
-            });
-
-        /*
-        Combine same-category
-        and fallback listings.
-        */
-
-        const relatedListings = [
-            ...sameCategoryListings,
-            ...fallbackListings,
+        const remainingCount = 4 - sameCategoryListings.length;
+        const excludedIds = [
+            listing.id,
+            ...sameCategoryListings.map((relatedListing) => relatedListing.id),
         ];
+        const fallbackResult = await query(
+            `${select}
+             WHERE NOT (l."id" = ANY($1::integer[]))
+               AND l."isApproved" = true
+               AND l."isSold" = false
+             ORDER BY l."createdAt" DESC
+             LIMIT $2`,
+            [excludedIds, remainingCount],
+        );
 
         return res.json(
-            relatedListings.map(formatListing)
+            [...sameCategoryListings, ...fallbackResult.rows].map(formatListing),
         );
-
-    } catch (err) {
-
-        console.error(
-            "Failed to get related listings:",
-            err
-        );
-
-        return res.status(500).json({
-            message:
-                "Server Error",
-        });
+    } catch (error) {
+        console.error("Failed to get related listings:", error);
+        return res.status(500).json({ message: "Server Error" });
     }
-
 };
-
 
 const markListingSold = async (req, res) => {
     try {
-        const listing = await prisma.listing.findUnique({
-            where: {
-                id: Number(req.params.id),
-            },
-        });
+        const listingResult = await query(
+            `SELECT * FROM "Listing" WHERE "id" = $1`,
+            [Number(req.params.id)],
+        );
+        const listing = listingResult.rows[0];
 
         if (!listing) {
-            return res.status(404).json({
-                message: "Listing not found",
-            });
+            return res.status(404).json({ message: "Listing not found" });
         }
 
-        // Only the seller who owns the listing can mark it sold
         if (listing.sellerId !== req.user.userId) {
-            return res.status(403).json({
-                message: "Unauthorized",
-            });
+            return res.status(403).json({ message: "Unauthorized" });
         }
 
-        const updated = await prisma.listing.update({
-            where: {
-                id: listing.id,
-            },
-            data: {
-                isSold: true,
-                soldAt: new Date(),
-            },
-        });
-
-        res.json(updated);
-
-    } catch (err) {
-        console.error(err);
-
-        res.status(500).json({
-            message: "Server Error",
-        });
+        const updatedResult = await query(
+            `UPDATE "Listing"
+             SET "isSold" = true, "soldAt" = $1
+             WHERE "id" = $2
+             RETURNING *`,
+            [new Date(), listing.id],
+        );
+        res.json(updatedResult.rows[0]);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Server Error" });
     }
 };
 
 const getListingById = async (req, res) => {
     try {
-        const listing = await prisma.listing.findUnique({
-
-            where: {
-                id: Number(req.params.id),
-            },
-            include: {
-                user: true,
-                category: {
-                    include: {
-                        category: true,
-                    },
-                },
-                listingimage: true,
-                equipmentDetails: true,
-                propertyDetails: true,
-                quarryDetails: true,
-                sparepartDetails: true,
-                auction: {
-                    include: { bid: true },
-                },
-            },
-        });
+        const result = await query(
+            `${listingSelect({ ...FULL_LISTING_RELATIONS, auction: true, bids: true })}
+             WHERE l."id" = $1`,
+            [Number(req.params.id)],
+        );
+        const listing = result.rows[0];
 
         if (!listing) {
             return res.status(404).json({ message: "Listing not found" });
         }
 
         const formattedListing = formatListing(listing);
-
         console.log("========== DEBUG ==========");
         console.log("Listing seller:", listing.sellerId);
         console.log("Approved:", listing.isApproved);
-
         console.log("REQ.USER:", req.user);
-        const isOwner =
-            req.user &&
-            listing.sellerId === req.user.userId;
-
-        const isAdmin =
-            req.user &&
-            req.user.role === "ADMIN";
-
+        const isOwner = req.user && listing.sellerId === req.user.userId;
+        const isAdmin = req.user && req.user.role === "ADMIN";
         console.log("isOwner:", isOwner);
         console.log("isAdmin:", isAdmin);
         console.log("===========================");
 
-        // ✅ PUBLIC ACCESS RULE
-        if (listing.isApproved) {
+        if (listing.isApproved || isAdmin || isOwner) {
             return res.json(formattedListing);
         }
 
-        if (isAdmin || isOwner) {
-            return res.json(formattedListing);
-        }
-        // ❌ EVERYTHING ELSE
-        return res.status(403).json({
-            message: "Listing pending approval",
-        });
-
+        return res.status(403).json({ message: "Listing pending approval" });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Server Error" });
@@ -747,62 +531,28 @@ const getListingById = async (req, res) => {
 };
 
 const getListingsByIds = async (req, res) => {
-
     try {
-
         const { ids } = req.body;
-
-        const listings = await prisma.listing.findMany({
-
-            where: {
-                id: {
-                    in: ids,
-                },
-            },
-
-            include: {
-
-                listingimage: true,
-
-                category: {
-                    include: {
-                        category: true,
-                    },
-                },
-                equipmentDetails: true,
-                propertyDetails: true,
-                quarryDetails: true,
-                sparepartDetails: true,
+        const result = await query(
+            `${listingSelect({
+                category: true,
+                images: true,
+                equipment: true,
+                property: true,
+                quarry: true,
+                sparePart: true,
                 auction: true,
-
-                user: {
-                    select: {
-                        id: true,
-                        name: true,
-                        isApproved: true,
-                    },
-                },
-
-            },
-
-        });
-
-        res.json(
-            listings.map(formatListing)
+                userSummary: true,
+            })}
+             WHERE l."id" = ANY($1::integer[])`,
+            [ids],
         );
-
-
-    } catch (err) {
-
-        console.error(err);
-
-        res.status(500).json({
-            message: "Server Error",
-        });
+        res.json(result.rows.map(formatListing));
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Server Error" });
     }
-
 };
-
 
 module.exports = {
     createListing,
