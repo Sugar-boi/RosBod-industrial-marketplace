@@ -33,6 +33,7 @@ model auction {
   notification      notification[]
 
   @@index([winnerId], map: "Auction_winnerId_fkey")
+  @@map("Auction")
 }
 
 model bid {
@@ -46,6 +47,7 @@ model bid {
 
   @@index([auctionId], map: "Bid_auctionId_fkey")
   @@index([userId], map: "Bid_bidderId_fkey")
+  @@map("Bid")
 }
 
 model category {
@@ -57,6 +59,7 @@ model category {
   listing        listing[]
 
   @@index([parentId], map: "Category_parentId_fkey")
+  @@map("Category")
 }
 
 model equipmentDetails {
@@ -74,6 +77,8 @@ model equipmentDetails {
   serialNumber        String?
   state               String?
   listing             listing @relation(fields: [listingId], references: [id], map: "EquipmentDetails_listingId_fkey")
+
+  @@map("EquipmentDetails")
 }
 
 model favorite {
@@ -86,6 +91,7 @@ model favorite {
 
   @@unique([userId, listingId], map: "Favorite_userId_listingId_key")
   @@index([listingId], map: "Favorite_listingId_fkey")
+  @@map("Favorite")
 }
 
 model listing {
@@ -117,6 +123,7 @@ model listing {
 
   @@index([categoryId], map: "Listing_categoryId_fkey")
   @@index([sellerId], map: "Listing_sellerId_fkey")
+  @@map("Listing")
 }
 
 model listingimage {
@@ -126,6 +133,7 @@ model listingimage {
   listing   listing @relation(fields: [listingId], references: [id], map: "ListingImage_listingId_fkey")
 
   @@index([listingId], map: "ListingImage_listingId_fkey")
+  @@map("ListingImage")
 }
 
 model notification {
@@ -144,6 +152,7 @@ model notification {
   @@index([auctionId], map: "Notification_auctionId_fkey")
   @@index([listingId], map: "Notification_listingId_fkey")
   @@index([userId], map: "Notification_userId_fkey")
+  @@map("Notification")
 }
 
 model propertyDetails {
@@ -166,6 +175,8 @@ model propertyDetails {
   state         String?
   warehouseSize Float?
   listing       listing  @relation(fields: [listingId], references: [id], map: "PropertyDetails_listingId_fkey")
+
+  @@map("PropertyDetails")
 }
 
 model quarryDetails {
@@ -178,6 +189,8 @@ model quarryDetails {
   city               String?
   state              String?
   listing            listing @relation(fields: [listingId], references: [id], map: "QuarryDetails_listingId_fkey")
+
+  @@map("QuarryDetails")
 }
 
 model review {
@@ -195,6 +208,7 @@ model review {
   @@unique([buyerId, listingId], map: "Review_buyerId_listingId_key")
   @@index([listingId], map: "Review_listingId_fkey")
   @@index([sellerId], map: "Review_sellerId_fkey")
+  @@map("Review")
 }
 
 model sparepartDetails {
@@ -209,6 +223,8 @@ model sparepartDetails {
   state      String?
   city       String?
   listing    listing @relation(fields: [listingId], references: [id], map: "SparePartDetails_listingId_fkey")
+
+  @@map("SparePartDetails")
 }
 
 model listingView {
@@ -244,6 +260,8 @@ model user {
   notification                 notification[]
   review_review_buyerIdTouser  review[]       @relation("review_buyerIdTouser")
   review_review_sellerIdTouser review[]       @relation("review_sellerIdTouser")
+
+  @@map("User")
 }
 
 enum user_role {

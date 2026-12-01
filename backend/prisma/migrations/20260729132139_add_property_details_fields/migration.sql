@@ -9,7 +9,7 @@
 
 */
 -- AlterTable
-ALTER TABLE `auction` DROP COLUMN `processed`,
+ALTER TABLE `Auction` DROP COLUMN `processed`,
     ADD COLUMN `buyNowPrice` DOUBLE NULL,
     ADD COLUMN `inspectionAddress` VARCHAR(191) NULL,
     ADD COLUMN `inspectionCity` VARCHAR(191) NULL,
@@ -25,7 +25,7 @@ ALTER TABLE `auction` DROP COLUMN `processed`,
     ADD COLUMN `winnerId` INTEGER NULL;
 
 -- AlterTable
-ALTER TABLE `equipmentdetails` DROP COLUMN `hoursWorked`,
+ALTER TABLE `EquipmentDetails` DROP COLUMN `hoursWorked`,
     DROP COLUMN `manufacturer`,
     ADD COLUMN `brand` VARCHAR(191) NULL,
     ADD COLUMN `bucketCapacity` VARCHAR(191) NULL,
@@ -36,7 +36,7 @@ ALTER TABLE `equipmentdetails` DROP COLUMN `hoursWorked`,
     ADD COLUMN `state` VARCHAR(191) NULL;
 
 -- AlterTable
-ALTER TABLE `propertydetails` ADD COLUMN `address` VARCHAR(191) NULL,
+ALTER TABLE `PropertyDetails` ADD COLUMN `address` VARCHAR(191) NULL,
     ADD COLUMN `city` VARCHAR(191) NULL,
     ADD COLUMN `factorySize` DOUBLE NULL,
     ADD COLUMN `floors` INTEGER NULL,
@@ -49,7 +49,7 @@ ALTER TABLE `propertydetails` ADD COLUMN `address` VARCHAR(191) NULL,
     ADD COLUMN `warehouseSize` DOUBLE NULL;
 
 -- AlterTable
-ALTER TABLE `quarrydetails` ADD COLUMN `city` VARCHAR(191) NULL,
+ALTER TABLE `QuarryDetails` ADD COLUMN `city` VARCHAR(191) NULL,
     ADD COLUMN `state` VARCHAR(191) NULL;
 
 -- CreateTable

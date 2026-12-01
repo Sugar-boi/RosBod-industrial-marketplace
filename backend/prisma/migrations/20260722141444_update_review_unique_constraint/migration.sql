@@ -5,10 +5,10 @@
 
 */
 -- DropForeignKey
-ALTER TABLE `review` DROP FOREIGN KEY `Review_sellerId_fkey`;
+ALTER TABLE `Review` DROP FOREIGN KEY `Review_sellerId_fkey`;
 
 -- DropIndex
-DROP INDEX `Review_sellerId_buyerId_key` ON `review`;
+DROP INDEX `Review_sellerId_buyerId_key` ON `Review`;
 
 -- CreateIndex
 CREATE UNIQUE INDEX `Review_buyerId_listingId_key` ON `Review`(`buyerId`, `listingId`);

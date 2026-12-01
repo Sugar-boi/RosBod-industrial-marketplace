@@ -6,24 +6,24 @@
 
 */
 -- DropForeignKey
-ALTER TABLE `bid` DROP FOREIGN KEY `Bid_bidderId_fkey`;
+ALTER TABLE `Bid` DROP FOREIGN KEY `Bid_bidderId_fkey`;
 
 -- DropIndex
-DROP INDEX `Bid_bidderId_fkey` ON `bid`;
+DROP INDEX `Bid_bidderId_fkey` ON `Bid`;
 
 -- AlterTable
-ALTER TABLE `auction` ADD COLUMN `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ALTER TABLE `Auction` ADD COLUMN `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     ADD COLUMN `processed` BOOLEAN NOT NULL DEFAULT false;
 
 -- AlterTable
-ALTER TABLE `bid` DROP COLUMN `bidderId`,
+ALTER TABLE `Bid` DROP COLUMN `bidderId`,
     ADD COLUMN `userId` INTEGER NOT NULL;
 
 -- AlterTable
-ALTER TABLE `category` ADD COLUMN `parentId` INTEGER NULL;
+ALTER TABLE `Category` ADD COLUMN `parentId` INTEGER NULL;
 
 -- AlterTable
-ALTER TABLE `listing` ADD COLUMN `rejectReason` VARCHAR(191) NULL,
+ALTER TABLE `Listing` ADD COLUMN `rejectReason` VARCHAR(191) NULL,
     ADD COLUMN `status` VARCHAR(191) NOT NULL DEFAULT 'PENDING';
 
 -- CreateTable

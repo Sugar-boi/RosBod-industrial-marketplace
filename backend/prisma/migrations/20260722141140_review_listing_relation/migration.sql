@@ -6,7 +6,7 @@
 
 */
 -- AlterTable
-ALTER TABLE `review` ADD COLUMN `listingId` INTEGER NOT NULL;
+ALTER TABLE `Review` ADD COLUMN `listingId` INTEGER NOT NULL;
 
 -- CreateIndex
 CREATE UNIQUE INDEX `Review_sellerId_buyerId_key` ON `Review`(`sellerId`, `buyerId`);
