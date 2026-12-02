@@ -10,6 +10,8 @@ const configuredOrigins = (process.env.FRONTEND_URL || "")
 const allowedOrigins = [
     ...new Set([
         ...configuredOrigins,
+        "https://rosebod.com",
+        "https://www.rosebod.com",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ]),
