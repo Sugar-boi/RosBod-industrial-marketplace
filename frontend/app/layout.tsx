@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import InstallPrompt from "@/components/InstallPrompt";
 import { SerwistProvider } from "@serwist/next/react";
 
 
@@ -48,6 +49,7 @@ export default function RootLayout({
                     <Navbar />
                     <main className="flex-1">{children}</main>
                     <Footer />
+                    <InstallPrompt />
                 </SerwistProvider>
             </body>
         </html>

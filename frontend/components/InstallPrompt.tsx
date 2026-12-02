@@ -26,13 +26,11 @@ export default function InstallPrompt() {
     null
   );
   const [show, setShow] = useState(false);
-  const [ios, setIos] = useState(false);
+  const [ios] = useState(isIos);
 
   useEffect(() => {
     if (isStandalone()) return;
     if (localStorage.getItem("install-prompt-dismissed") === "1") return;
-
-    setIos(isIos());
 
     const onBip = (e: Event) => {
       e.preventDefault();
