@@ -124,17 +124,21 @@ const register = async (req, res) => {
             ]
         )).rows[0];
 
+        let emailSent = true;
         try {
             await sendVerificationCode(email, verificationCode, name);
         } catch (mailError) {
             console.error("Failed to send verification email:", mailError);
+            emailSent = false;
         }
 
         const { password: _, verificationCode: __, ...safeUser } = user;
 
         res.status(201).json({
-            message:
-                "User created successfully. Please check your email for the verification code.",
+            message: emailSent
+                ? "User created successfully. Please check your email for the verification code."
+                : "Your account was created, but we couldn't send the verification email. Please check the email service settings and use Resend code.",
+            emailSent,
             user: safeUser,
         });
     } catch (error) {
@@ -288,7 +292,15 @@ const resendVerification = async (req, res) => {
             [verificationCode, user.id]
         );
 
-        await sendVerificationCode(email, verificationCode, user.name);
+        try {
+            await sendVerificationCode(email, verificationCode, user.name);
+        } catch (mailError) {
+            console.error("Failed to resend verification email:", mailError);
+            return res.status(503).json({
+                message:
+                    "Verification email could not be sent. Please check the email service settings and try again.",
+            });
+        }
 
         res.json({
             message: "Verification code sent",

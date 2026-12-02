@@ -62,8 +62,11 @@ export default function RegisterPage() {
 
             setSuccess("Registration successful. Please verify your email.");
 
+            const verificationEmail = encodeURIComponent(email);
+            const emailDeliveryWarning =
+                data.emailSent === false ? "&emailSent=false" : "";
             router.push(
-                `/verify-email?email=${encodeURIComponent(email)}`
+                `/verify-email?email=${verificationEmail}${emailDeliveryWarning}`
             );
 
             setName("");

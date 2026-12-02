@@ -12,6 +12,9 @@ function VerifyEmailForm() {
   const emailFromQuery = searchParams.get("email") || "";
 
   const [email, setEmail] = useState(emailFromQuery);
+  const [deliveryFailed, setDeliveryFailed] = useState(
+    searchParams.get("emailSent") === "false"
+  );
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -84,6 +87,7 @@ function VerifyEmailForm() {
         throw new Error(data.message || "Failed to resend code");
       }
 
+      setDeliveryFailed(false);
       setMessage("A new code has been sent to your email.");
     } catch (err: any) {
       setError(err.message || "Failed to resend code");
@@ -105,8 +109,15 @@ function VerifyEmailForm() {
                 Verify your email
               </h1>
               <p className="mt-2 text-sm text-gray-500">
-                Enter the 6-digit code we sent to your email.
+                {deliveryFailed
+                  ? "Your account was created, but the verification code could not be sent."
+                  : "Enter the 6-digit code we sent to your email."}
               </p>
+              {deliveryFailed && (
+                <p className="mt-2 text-sm text-amber-700">
+                  Check the email service settings, then select Resend code.
+                </p>
+              )}
             </div>
 
             <form onSubmit={handleVerify} className="space-y-4">
