@@ -8,7 +8,7 @@ import {
   getPasswordRequirements,
   isPasswordPolicyMet,
 } from "@/lib/password-policy";
-import { GoogleLogin } from "@react-oauth/google";
+import { beginGoogleSignIn } from "@/lib/supabase-auth";
 
 export default function LoginClient() {
   const router = useRouter();
@@ -146,37 +146,18 @@ export default function LoginClient() {
     }
   };
 
-  const handleGoogleSuccess = async (response: any) => {
+  const handleGoogleSignIn = async () => {
     try {
       setError(null);
-
-      const res = await fetch(`${API_BASE_URL}/api/auth/google`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          credential: response.credential,
-          role: "BUYER",
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.message || "Google sign-in failed");
-        return;
-      }
-
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      window.dispatchEvent(new Event("authChanged"));
-
-      if (data.user.role === "ADMIN") {
-        router.push("/admin");
-      } else {
-        router.push("/dashboard");
-      }
-    } catch {
-      setError("Google sign-in failed");
+      setLoading(true);
+      await beginGoogleSignIn("BUYER");
+    } catch (signInError) {
+      setError(
+        signInError instanceof Error
+          ? signInError.message
+          : "Google sign-in failed"
+      );
+      setLoading(false);
     }
   };
 
@@ -399,11 +380,17 @@ export default function LoginClient() {
 
             {!passwordUpdateRequired && (
               <div className="mt-4 flex justify-center">
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={() => setError("Google sign-in failed")}
-                  useOneTap={false}
-                />
+                <button
+                  type="button"
+                  onClick={() => void handleGoogleSignIn()}
+                  disabled={loading}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                >
+                  <span className="font-bold text-blue-600" aria-hidden="true">
+                    G
+                  </span>
+                  {loading ? "Redirecting to Google..." : "Continue with Google"}
+                </button>
               </div>
             )}
           </div>

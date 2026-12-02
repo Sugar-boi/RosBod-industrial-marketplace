@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import { SerwistProvider } from "@serwist/next/react";
 
 
@@ -42,18 +41,14 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body className="min-h-screen flex flex-col">
-                <GoogleOAuthProvider
-                    clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}
+                <SerwistProvider
+                    swUrl="/sw.js"
+                    disable={process.env.NODE_ENV === "development"}
                 >
-                    <SerwistProvider
-                        swUrl="/sw.js"
-                        disable={process.env.NODE_ENV === "development"}
-                    >
-                        <Navbar />
-                        <main className="flex-1">{children}</main>
-                        <Footer />
-                    </SerwistProvider>
-                </GoogleOAuthProvider>
+                    <Navbar />
+                    <main className="flex-1">{children}</main>
+                    <Footer />
+                </SerwistProvider>
             </body>
         </html>
     );

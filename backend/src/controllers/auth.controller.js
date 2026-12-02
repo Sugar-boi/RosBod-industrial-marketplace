@@ -6,38 +6,70 @@ const {
     isPasswordPolicyMet,
     passwordPolicyMessage,
 } = require("../lib/password-policy");
-const { OAuth2Client } = require("google-auth-library");
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const normalizeEmail = (email) =>
     typeof email === "string" ? email.trim().toLowerCase() : "";
 
 const googleAuth = async (req, res) => {
     try {
-        const { credential, role } = req.body;
-        // credential = Google ID token from the button
+        const { accessToken, role } = req.body || {};
 
-        if (!credential) {
+        if (typeof accessToken !== "string" || !accessToken) {
             return res.status(400).json({
-                message: "Google credential is required",
+                message: "Supabase access token is required",
             });
         }
 
-        const ticket = await googleClient.verifyIdToken({
-            idToken: credential,
-            audience: process.env.GOOGLE_CLIENT_ID,
-        });
-
-        const payload = ticket.getPayload();
-
-        if (!payload?.email) {
-            return res.status(400).json({
-                message: "Google account has no email",
+        const supabaseUrl = process.env.SUPABASE_URL;
+        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+        if (!supabaseUrl || !supabaseAnonKey) {
+            console.error("Supabase Auth requires SUPABASE_URL and SUPABASE_ANON_KEY.");
+            return res.status(500).json({
+                message: "Supabase sign-in is not configured on the server.",
             });
         }
 
-        const email = normalizeEmail(payload.email);
-        const name = payload.name || email.split("@")[0];
+        let authResponse;
+        try {
+            authResponse = await fetch(
+                `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/user`,
+                {
+                    headers: {
+                        apikey: supabaseAnonKey,
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                    signal: AbortSignal.timeout(10000),
+                }
+            );
+        } catch (error) {
+            console.error("Could not verify Supabase session:", error);
+            return res.status(502).json({
+                message: "Supabase sign-in could not be reached. Please try again.",
+            });
+        }
+
+        if (!authResponse.ok) {
+            return res.status(400).json({
+                message: "Google sign-in session is invalid or expired.",
+            });
+        }
+
+        const identity = await authResponse.json();
+        const email = normalizeEmail(identity.email);
+        const emailIsVerified = Boolean(
+            identity.email_confirmed_at || identity.confirmed_at
+        );
+
+        if (!email || !emailIsVerified) {
+            return res.status(403).json({
+                message: "A verified Google email is required to sign in.",
+            });
+        }
+
+        const name =
+            identity.user_metadata?.full_name ||
+            identity.user_metadata?.name ||
+            email.split("@")[0];
 
         let user = (await query(
             'SELECT * FROM "User" WHERE LOWER("email") = $1',
@@ -64,9 +96,15 @@ const googleAuth = async (req, res) => {
                     null,
                 ]
             )).rows[0];
+        } else if (!user.isEmailVerified) {
+            user = (await query(
+                `UPDATE "User"
+                 SET "isEmailVerified" = $1, "verificationCode" = $2
+                 WHERE "id" = $3
+                 RETURNING *`,
+                [true, null, user.id]
+            )).rows[0];
         }
-
-        // Existing user: already has role in DB — don't overwrite casually
 
         const token = jwt.sign(
             {
@@ -77,7 +115,11 @@ const googleAuth = async (req, res) => {
             { expiresIn: "7d" }
         );
 
-        const { password: _, ...safeUser } = user;
+        const {
+            password: _,
+            verificationCode: __,
+            ...safeUser
+        } = user;
 
         res.json({
             message: "Login successful",
