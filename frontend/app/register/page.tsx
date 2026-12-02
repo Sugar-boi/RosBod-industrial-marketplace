@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import API_BASE_URL from "@/lib/api-config";
+import {
+    getPasswordRequirements,
+    isPasswordPolicyMet,
+} from "@/lib/password-policy";
 import { GoogleLogin } from "@react-oauth/google";
 
 export default function RegisterPage() {
@@ -20,6 +24,7 @@ export default function RegisterPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
+    const passwordRequirements = getPasswordRequirements(password);
 
     const handleSubmit = async (
         e: React.FormEvent
@@ -27,6 +32,13 @@ export default function RegisterPage() {
         e.preventDefault();
         setError(null);
         setSuccess(null);
+
+        if (!isPasswordPolicyMet(password)) {
+            setError(
+                "Password must be at least 8 characters and include an uppercase letter, a number, and a special character."
+            );
+            return;
+        }
 
         try {
             setLoading(true);
@@ -41,7 +53,7 @@ export default function RegisterPage() {
                     },
                     body: JSON.stringify({
                         name,
-                        email,
+                        email: email.trim().toLowerCase(),
                         password,
                         role,
                         phone,
@@ -62,7 +74,7 @@ export default function RegisterPage() {
 
             setSuccess("Registration successful. Please verify your email.");
 
-            const verificationEmail = encodeURIComponent(email);
+            const verificationEmail = encodeURIComponent(email.trim().toLowerCase());
             const emailDeliveryWarning =
                 data.emailSent === false ? "&emailSent=false" : "";
             router.push(
@@ -323,9 +335,7 @@ export default function RegisterPage() {
                                     required
                                     value={email}
                                     onChange={(e) =>
-                                        setEmail(
-                                            e.target.value
-                                        )
+                                        setEmail(e.target.value.toLowerCase())
                                     }
                                     placeholder="you@example.com"
                                     className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
@@ -350,6 +360,7 @@ export default function RegisterPage() {
                                         }
                                         required
                                         minLength={8}
+                                        pattern={"(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,}"}
                                         value={password}
                                         onChange={(e) =>
                                             setPassword(
@@ -376,19 +387,19 @@ export default function RegisterPage() {
                                 </div>
 
                                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px]">
-                                    <span className="text-green-600">
+                                    <span className={passwordRequirements.length ? "text-green-600" : "text-gray-400"}>
                                         ● 8+ characters
                                     </span>
 
-                                    <span className="text-gray-400">
+                                    <span className={passwordRequirements.uppercase ? "text-green-600" : "text-gray-400"}>
                                         ● Uppercase letter
                                     </span>
 
-                                    <span className="text-gray-400">
+                                    <span className={passwordRequirements.number ? "text-green-600" : "text-gray-400"}>
                                         ● Number
                                     </span>
 
-                                    <span className="text-gray-400">
+                                    <span className={passwordRequirements.special ? "text-green-600" : "text-gray-400"}>
                                         ● Special character
                                     </span>
                                 </div>

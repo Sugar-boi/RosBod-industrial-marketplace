@@ -5,6 +5,7 @@ const router = express.Router();
 const {
     register,
     login,
+    changePassword,
     verifyEmail,
     resendVerification,
     forgotPassword,
@@ -14,6 +15,7 @@ const {
 
 router.post("/register", register);
 router.post("/login", login);
+router.post("/change-password", changePassword);
 router.post("/verify-email", verifyEmail);
 router.post("/resend-verification", resendVerification);
 router.post("/forgot-password", forgotPassword);

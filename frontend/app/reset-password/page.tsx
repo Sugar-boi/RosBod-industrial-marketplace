@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
 import API_BASE_URL from "@/lib/api-config";
+import {
+  getPasswordRequirements,
+  isPasswordPolicyMet,
+} from "@/lib/password-policy";
 
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const emailFromQuery = searchParams.get("email") || "";
+  const emailFromQuery = (searchParams.get("email") || "").toLowerCase();
 
   const [email, setEmail] = useState(emailFromQuery);
   const [code, setCode] = useState("");
@@ -17,6 +21,7 @@ function ResetPasswordForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const passwordRequirements = getPasswordRequirements(password);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,8 +33,10 @@ function ResetPasswordForm() {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (!isPasswordPolicyMet(password)) {
+      setError(
+        "Password must be at least 8 characters and include an uppercase letter, a number, and a special character."
+      );
       return;
     }
 
@@ -42,7 +49,7 @@ function ResetPasswordForm() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            email: email.trim(),
+            email: email.trim().toLowerCase(),
             code: code.trim(),
             password,
           }),
@@ -90,7 +97,7 @@ function ResetPasswordForm() {
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value.toLowerCase())}
                 className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none focus:border-[#ff9900]"
               />
             </div>
@@ -120,11 +127,18 @@ function ResetPasswordForm() {
                 type="password"
                 required
                 minLength={8}
+                pattern={"(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,}"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Min. 8 characters"
                 className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none focus:border-[#ff9900]"
               />
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px]">
+                <span className={passwordRequirements.length ? "text-green-600" : "text-gray-400"}>● 8+ characters</span>
+                <span className={passwordRequirements.uppercase ? "text-green-600" : "text-gray-400"}>● Uppercase letter</span>
+                <span className={passwordRequirements.number ? "text-green-600" : "text-gray-400"}>● Number</span>
+                <span className={passwordRequirements.special ? "text-green-600" : "text-gray-400"}>● Special character</span>
+              </div>
             </div>
 
             <div>

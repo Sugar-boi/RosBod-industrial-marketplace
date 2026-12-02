@@ -440,12 +440,14 @@ export default function CreateAuctionPage() {
           reservePrice: reservePrice ? Number(reservePrice) : null,
           buyNowPrice: buyNowPrice ? Number(buyNowPrice) : null,
           minimumIncrement: Number(minimumIncrement),
-          startDate,
-          endDate,
+          startDate: selectedStartDate.toISOString(),
+          endDate: selectedEndDate.toISOString(),
           inspectionState,
           inspectionCity,
           inspectionAddress,
-          inspectionDate,
+          inspectionDate: inspectionDate
+            ? new Date(inspectionDate).toISOString()
+            : null,
           paymentTerms,
           terms,
         }),

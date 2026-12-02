@@ -103,11 +103,15 @@ export default function CreateListingPage() {
             });
     }, []);
 
-    const selectedParent = Number(parentCategoryId);
-    const isEquipment = selectedParent === 3;
-    const isProperty = selectedParent === 1;
-    const isQuarry = selectedParent === 2;
-    const isSparePart = selectedParent === 4;
+    const selectedParent = categories.find(
+        (category) =>
+            category.id === Number(parentCategoryId) &&
+            category.parentId === null
+    )?.name;
+    const isEquipment = selectedParent === "Equipment";
+    const isProperty = selectedParent === "Properties";
+    const isQuarry = selectedParent === "Quarry";
+    const isSparePart = selectedParent === "Spare Parts";
 
     const handleSubmit = async (e: any) => {
         e.preventDefault();

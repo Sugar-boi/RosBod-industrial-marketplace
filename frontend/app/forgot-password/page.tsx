@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim() }),
+          body: JSON.stringify({ email: email.trim().toLowerCase() }),
         }
       );
 
@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
       }
 
       router.push(
-        `/reset-password?email=${encodeURIComponent(email.trim())}`
+        `/reset-password?email=${encodeURIComponent(email.trim().toLowerCase())}`
       );
     } catch (err: any) {
       setError(err.message || "Something went wrong");
@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value.toLowerCase())}
                 placeholder="you@example.com"
                 className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
               />

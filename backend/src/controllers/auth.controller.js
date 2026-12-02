@@ -2,8 +2,15 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { query } = require("../lib/db");
 const { sendVerificationCode, sendPasswordResetCode } = require("../lib/mail");
+const {
+    isPasswordPolicyMet,
+    passwordPolicyMessage,
+} = require("../lib/password-policy");
 const { OAuth2Client } = require("google-auth-library");
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+const normalizeEmail = (email) =>
+    typeof email === "string" ? email.trim().toLowerCase() : "";
 
 const googleAuth = async (req, res) => {
     try {
@@ -29,11 +36,11 @@ const googleAuth = async (req, res) => {
             });
         }
 
-        const email = payload.email;
+        const email = normalizeEmail(payload.email);
         const name = payload.name || email.split("@")[0];
 
         let user = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
             [email]
         )).rows[0];
 
@@ -88,10 +95,23 @@ const googleAuth = async (req, res) => {
 const register = async (req, res) => {
     try {
         const { name, email, password, role, phone, whatsapp } = req.body;
+        const normalizedEmail = normalizeEmail(email);
+
+        if (!name || !normalizedEmail || !password) {
+            return res.status(400).json({
+                message: "Name, email, and password are required",
+            });
+        }
+
+        if (!isPasswordPolicyMet(password)) {
+            return res.status(400).json({
+                message: passwordPolicyMessage,
+            });
+        }
 
         const existingUser = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
-            [email]
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
         )).rows[0];
 
         if (existingUser) {
@@ -113,7 +133,7 @@ const register = async (req, res) => {
              RETURNING *`,
             [
                 name,
-                email,
+                normalizedEmail,
                 hashedPassword,
                 phone || null,
                 whatsapp || null,
@@ -126,7 +146,11 @@ const register = async (req, res) => {
 
         let emailSent = true;
         try {
-            await sendVerificationCode(email, verificationCode, name);
+            await sendVerificationCode(
+                normalizedEmail,
+                verificationCode,
+                name
+            );
         } catch (mailError) {
             console.error("Failed to send verification email:", mailError);
             emailSent = false;
@@ -152,10 +176,17 @@ const register = async (req, res) => {
 const login = async (req, res) => {
     try {
         const { email, password } = req.body;
+        const normalizedEmail = normalizeEmail(email);
+
+        if (!normalizedEmail || typeof password !== "string" || !password) {
+            return res.status(400).json({
+                message: "Email and password are required",
+            });
+        }
 
         const user = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
-            [email.trim()]
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
         )).rows[0];
 
         if (!user) {
@@ -185,6 +216,13 @@ const login = async (req, res) => {
             });
         }
 
+        if (!isPasswordPolicyMet(password)) {
+            return res.status(403).json({
+                code: "PASSWORD_UPDATE_REQUIRED",
+                message: passwordPolicyMessage,
+            });
+        }
+
         const token = jwt.sign(
             {
                 userId: user.id,
@@ -209,6 +247,71 @@ const login = async (req, res) => {
     }
 };
 
+const changePassword = async (req, res) => {
+    try {
+        const { email, currentPassword, password } = req.body;
+        const normalizedEmail = normalizeEmail(email);
+
+        if (
+            !normalizedEmail ||
+            typeof currentPassword !== "string" ||
+            !currentPassword ||
+            !password
+        ) {
+            return res.status(400).json({
+                message: "Email, current password, and new password are required",
+            });
+        }
+
+        if (!isPasswordPolicyMet(password)) {
+            return res.status(400).json({
+                message: passwordPolicyMessage,
+            });
+        }
+
+        const user = (await query(
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
+        )).rows[0];
+
+        if (
+            !user ||
+            !user.isEmailVerified ||
+            !user.password ||
+            !(await bcrypt.compare(currentPassword, user.password))
+        ) {
+            return res.status(400).json({
+                message: "Invalid credentials",
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const updated = (await query(
+            'UPDATE "User" SET "password" = $1 WHERE "id" = $2 RETURNING *',
+            [hashedPassword, user.id]
+        )).rows[0];
+
+        const token = jwt.sign(
+            {
+                userId: updated.id,
+                role: updated.role,
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: "7d" }
+        );
+
+        const { password: _, ...safeUser } = updated;
+        res.json({
+            message: "Password updated successfully",
+            token,
+            user: safeUser,
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Server error" });
+    }
+};
+
 const verifyEmail = async (req, res) => {
     try {
         const { email, code } = req.body;
@@ -219,9 +322,10 @@ const verifyEmail = async (req, res) => {
             });
         }
 
+        const normalizedEmail = normalizeEmail(email);
         const user = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
-            [email]
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
         )).rows[0];
 
         if (!user) {
@@ -266,9 +370,10 @@ const resendVerification = async (req, res) => {
     try {
         const { email } = req.body;
 
+        const normalizedEmail = normalizeEmail(email);
         const user = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
-            [email]
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
         )).rows[0];
 
         if (!user) {
@@ -293,7 +398,11 @@ const resendVerification = async (req, res) => {
         );
 
         try {
-            await sendVerificationCode(email, verificationCode, user.name);
+            await sendVerificationCode(
+                normalizedEmail,
+                verificationCode,
+                user.name
+            );
         } catch (mailError) {
             console.error("Failed to resend verification email:", mailError);
             return res.status(503).json({
@@ -321,9 +430,10 @@ const forgotPassword = async (req, res) => {
             });
         }
 
+        const normalizedEmail = normalizeEmail(email);
         const user = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
-            [email]
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
         )).rows[0];
 
         // Don't reveal whether the email exists
@@ -344,7 +454,11 @@ const forgotPassword = async (req, res) => {
         );
 
         try {
-            await sendPasswordResetCode(email, verificationCode, user.name);
+            await sendPasswordResetCode(
+                normalizedEmail,
+                verificationCode,
+                user.name
+            );
         } catch (mailError) {
             console.error("Failed to send reset email:", mailError);
             return res.status(500).json({
@@ -372,15 +486,16 @@ const resetPassword = async (req, res) => {
             });
         }
 
-        if (String(password).length < 8) {
+        if (!isPasswordPolicyMet(password)) {
             return res.status(400).json({
-                message: "Password must be at least 8 characters",
+                message: passwordPolicyMessage,
             });
         }
 
+        const normalizedEmail = normalizeEmail(email);
         const user = (await query(
-            'SELECT * FROM "User" WHERE "email" = $1',
-            [email]
+            'SELECT * FROM "User" WHERE LOWER("email") = $1',
+            [normalizedEmail]
         )).rows[0];
 
         if (!user || user.verificationCode !== String(code).trim()) {
@@ -410,6 +525,7 @@ const resetPassword = async (req, res) => {
 module.exports = {
     register,
     login,
+    changePassword,
     verifyEmail,
     forgotPassword,
     resetPassword,

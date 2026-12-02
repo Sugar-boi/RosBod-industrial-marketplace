@@ -56,7 +56,7 @@ export default function PropertyForm(props: Props) {
             .includes(props.propertyCategory);
 
     const house =
-        ["House", "Duplex", "Apartments"]
+        ["House", "Duplex", "Apartment"]
             .includes(props.propertyCategory);
 
     const warehouse =

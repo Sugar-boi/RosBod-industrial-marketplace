@@ -9,7 +9,7 @@ function VerifyEmailForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const emailFromQuery = searchParams.get("email") || "";
+  const emailFromQuery = (searchParams.get("email") || "").toLowerCase();
 
   const [email, setEmail] = useState(emailFromQuery);
   const [deliveryFailed, setDeliveryFailed] = useState(
@@ -38,7 +38,7 @@ function VerifyEmailForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           code: code.trim(),
         }),
       });
@@ -77,7 +77,7 @@ function VerifyEmailForm() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim() }),
+          body: JSON.stringify({ email: email.trim().toLowerCase() }),
         }
       );
 
@@ -129,7 +129,7 @@ function VerifyEmailForm() {
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => setEmail(e.target.value.toLowerCase())}
                   placeholder="you@example.com"
                   className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
                 />
