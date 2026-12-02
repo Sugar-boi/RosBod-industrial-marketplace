@@ -7,6 +7,9 @@ export default function SellersPage() {
     const [sellers, setSellers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [emailMessage, setEmailMessage] = useState("");
+    const [emailError, setEmailError] = useState("");
+    const [resendingId, setResendingId] = useState<number | null>(null);
 
     useEffect(() => {
         const load = async () => {
@@ -37,6 +40,37 @@ export default function SellersPage() {
         );
     }, [sellers, search]);
 
+    const resendApprovalEmail = async (sellerId: number) => {
+        setEmailMessage("");
+        setEmailError("");
+
+        try {
+            setResendingId(sellerId);
+            const token = localStorage.getItem("token");
+            const response = await fetch(
+                `${API_BASE_URL}/api/admin/resend-seller-approval/${sellerId}`,
+                {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.message || "Approval email could not be sent");
+            }
+
+            setEmailMessage(data.message || "Approval email sent.");
+        } catch (error) {
+            setEmailError(
+                error instanceof Error
+                    ? error.message
+                    : "Approval email could not be sent"
+            );
+        } finally {
+            setResendingId(null);
+        }
+    };
+
     if (loading) {
         return (
             <div className="min-h-[50vh] bg-[#f7f7f5] p-8">
@@ -54,6 +88,17 @@ export default function SellersPage() {
                 <p className="mt-1 text-sm text-gray-500">
                     All seller accounts on Rosebod.
                 </p>
+
+                {emailMessage && (
+                    <p className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                        {emailMessage}
+                    </p>
+                )}
+                {emailError && (
+                    <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {emailError}
+                    </p>
+                )}
 
                 <input
                     value={search}
@@ -73,6 +118,7 @@ export default function SellersPage() {
                                     <th className="px-4 py-3">Listings</th>
                                     <th className="px-4 py-3">Status</th>
                                     <th className="px-4 py-3">Joined</th>
+                                    <th className="px-4 py-3">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
@@ -108,6 +154,20 @@ export default function SellersPage() {
                                                     "en-NG"
                                                 )
                                                 : "—"}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            {seller.isApproved && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => resendApprovalEmail(seller.id)}
+                                                    disabled={resendingId === seller.id}
+                                                    className="whitespace-nowrap text-xs font-semibold text-[#d97706] hover:underline disabled:opacity-60"
+                                                >
+                                                    {resendingId === seller.id
+                                                        ? "Sending..."
+                                                        : "Resend approval email"}
+                                                </button>
+                                            )}
                                         </td>
                                     </tr>
                                 ))}

@@ -262,7 +262,7 @@ export default function RegisterPage() {
                                         )
                                     }
                                     placeholder="Your full name"
-                                    className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                                    className="h-11 w-full rounded-md border border-gray-300 px-3 text-base outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                                 />
                             </div>
 
@@ -277,7 +277,7 @@ export default function RegisterPage() {
                                         <input
                                             type="text"
                                             placeholder="Optional — for businesses"
-                                            className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                                            className="h-11 w-full rounded-md border border-gray-300 px-3 text-base outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                                         />
                                     </div>
 
@@ -296,7 +296,7 @@ export default function RegisterPage() {
                                                     )
                                                 }
                                                 placeholder="+234..."
-                                                className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                                                className="h-11 w-full rounded-md border border-gray-300 px-3 text-base outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                                             />
                                         </div>
 
@@ -314,7 +314,7 @@ export default function RegisterPage() {
                                                     )
                                                 }
                                                 placeholder="+234..."
-                                                className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                                                className="h-11 w-full rounded-md border border-gray-300 px-3 text-base outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                                             />
                                         </div>
                                     </div>
@@ -338,7 +338,7 @@ export default function RegisterPage() {
                                         setEmail(e.target.value.toLowerCase())
                                     }
                                     placeholder="you@example.com"
-                                    className="h-11 w-full rounded-md border border-gray-300 px-3 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                                    className="h-11 w-full rounded-md border border-gray-300 px-3 text-base outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                                 />
                             </div>
 
@@ -368,7 +368,7 @@ export default function RegisterPage() {
                                             )
                                         }
                                         placeholder="Min. 8 characters"
-                                        className="h-11 w-full rounded-md border border-gray-300 px-3 pr-11 text-sm outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                                        className="h-11 w-full rounded-md border border-gray-300 px-3 pr-11 text-base outline-none placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                                     />
 
                                     <button

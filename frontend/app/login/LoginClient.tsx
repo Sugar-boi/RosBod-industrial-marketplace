@@ -254,7 +254,7 @@ export default function LoginClient() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                   />
                 </div>
                 <div>
@@ -268,7 +268,7 @@ export default function LoginClient() {
                     pattern={"(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,}"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                   />
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px]">
                     <span className={newPasswordRequirements.length ? "text-green-600" : "text-gray-400"}>
@@ -294,7 +294,7 @@ export default function LoginClient() {
                     required
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base outline-none focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                   />
                 </div>
                 {error && (
@@ -328,7 +328,7 @@ export default function LoginClient() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value.toLowerCase())}
                   placeholder="you@example.com"
-                  className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                  className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base outline-none transition placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                 />
               </div>
 
@@ -343,7 +343,7 @@ export default function LoginClient() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 pr-11 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100"
+                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 pr-11 text-base outline-none transition placeholder:text-gray-400 focus:border-[#ff9900] focus:ring-2 focus:ring-orange-100 sm:text-sm"
                   />
                   <button
                     type="button"

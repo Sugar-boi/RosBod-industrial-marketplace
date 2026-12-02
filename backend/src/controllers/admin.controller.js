@@ -1,6 +1,58 @@
 const { query, transaction } = require("../lib/db");
 const { sendMail } = require("../lib/mail");
 
+const escapeHtml = (value) =>
+    String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+    })[character]);
+
+const getLoginUrl = () => {
+    const frontendOrigin = (process.env.FRONTEND_URL || "")
+        .split(",")
+        .map((origin) => origin.trim())
+        .find(Boolean);
+
+    if (!frontendOrigin) {
+        throw new Error("Seller approval email requires FRONTEND_URL.");
+    }
+
+    const url = new URL(frontendOrigin);
+    if (!["http:", "https:"].includes(url.protocol)) {
+        throw new Error("FRONTEND_URL must use HTTP or HTTPS.");
+    }
+
+    return new URL("/login", url.origin).toString();
+};
+
+const sendSellerApprovalEmail = (seller) => {
+    if (!seller.email) {
+        throw new Error("Seller approval email requires a seller email address.");
+    }
+
+    const name = seller.name ? `, ${escapeHtml(seller.name)}` : "";
+    const loginUrl = getLoginUrl();
+
+    return sendMail({
+        to: seller.email,
+        subject: "Your Rosebod seller account is approved",
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:32px 24px;color:#202226;">
+            <h1 style="font-size:24px;">Your seller account is approved${name}!</h1>
+            <p style="font-size:15px;line-height:1.6;">Your Rosebod seller account has been approved. You can now create listings and auctions.</p>
+            <p style="margin:28px 0;">
+              <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:12px 20px;background:#ff9900;color:#202226;text-decoration:none;font-weight:bold;border-radius:6px;">Sign in to Rosebod</a>
+            </p>
+            <p style="font-size:13px;color:#666;">Rosebod Industrial Marketplace</p>
+          </div>
+        `,
+        text: `Your Rosebod seller account is approved${seller.name ? `, ${seller.name}` : ""}!\n\nYou can now create listings and auctions.\n\nSign in to Rosebod: ${loginUrl}`,
+    });
+};
+
 const formatListing = (listing) => {
     if (!listing) return listing;
     const { user, listingimage, ...rest } = listing;
@@ -29,28 +81,75 @@ const getPendingSellers = async (req, res) => {
 const approveSeller = async (req, res) => {
     try {
         const sellerId = Number(req.params.id);
-        const { rows } = await query(`SELECT * FROM "User" WHERE "id" = $1`, [sellerId]);
+        if (!Number.isInteger(sellerId) || sellerId <= 0) {
+            return res.status(400).json({ message: "Invalid seller ID" });
+        }
+
+        const { rows } = await query(
+            `SELECT * FROM "User" WHERE "id" = $1 AND "role" = $2::"user_role"`,
+            [sellerId, "SELLER"]
+        );
         const seller = rows[0];
         if (!seller) return res.status(404).json({ message: "Seller not found" });
 
-        await query(`UPDATE "User" SET "isApproved" = $1 WHERE "id" = $2`, [true, sellerId]);
+        await query(
+            `UPDATE "User" SET "isApproved" = $1 WHERE "id" = $2`,
+            [true, sellerId]
+        );
+
         try {
-            await sendMail({
-                to: seller.email,
-                subject: "Your Rosebod seller account is approved",
-                html: `
-                  <div style="font-family: Arial, sans-serif; max-width: 480px;">
-                    <h2>You're approved${seller.name ? `, ${seller.name}` : ""}!</h2>
-                    <p>Your seller account on Rosebod has been approved.</p>
-                    <p>You can now create listings and auctions.</p>
-                    <p><a href="${process.env.FRONTEND_URL || "http://localhost:3000"}/login">Sign in to get started</a></p>
-                  </div>
-                `,
-            });
+            await sendSellerApprovalEmail(seller);
         } catch (mailErr) {
             console.error("Failed to send seller approval email:", mailErr);
+            return res.json({
+                message:
+                    "Seller approved, but the notification email could not be sent. Check the backend email settings, then resend it from the Sellers page.",
+                emailSent: false,
+            });
         }
-        res.json({ message: "Seller approved successfully" });
+
+        res.json({
+            message: "Seller approved and notification email sent.",
+            emailSent: true,
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Server Error" });
+    }
+};
+
+const resendSellerApprovalEmail = async (req, res) => {
+    try {
+        const sellerId = Number(req.params.id);
+        if (!Number.isInteger(sellerId) || sellerId <= 0) {
+            return res.status(400).json({ message: "Invalid seller ID" });
+        }
+
+        const { rows } = await query(
+            `SELECT * FROM "User"
+             WHERE "id" = $1 AND "role" = $2::"user_role" AND "isApproved" = $3`,
+            [sellerId, "SELLER", true]
+        );
+        const seller = rows[0];
+        if (!seller) {
+            return res.status(404).json({
+                message: "Approved seller not found",
+            });
+        }
+
+        try {
+            await sendSellerApprovalEmail(seller);
+            return res.json({
+                message: "Approval email sent.",
+                emailSent: true,
+            });
+        } catch (mailError) {
+            console.error("Failed to resend seller approval email:", mailError);
+            return res.status(503).json({
+                message:
+                    "Approval email could not be sent. Check the backend email settings and try again.",
+            });
+        }
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Server Error" });
@@ -257,4 +356,17 @@ const rejectListing = async (req, res) => {
     }
 };
 
-module.exports = { getPendingSellers, approveSeller, getPendingListings, getDashboardStats, approveListing, getAllUsers, getAllSellers, getAllListings, getAllAuctions, getAllBids, rejectListing };
+module.exports = {
+    getPendingSellers,
+    approveSeller,
+    resendSellerApprovalEmail,
+    getPendingListings,
+    getDashboardStats,
+    approveListing,
+    getAllUsers,
+    getAllSellers,
+    getAllListings,
+    getAllAuctions,
+    getAllBids,
+    rejectListing,
+};

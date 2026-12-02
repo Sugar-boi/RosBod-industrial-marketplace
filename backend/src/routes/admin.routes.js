@@ -7,6 +7,7 @@ const allowRoles = require("../middleware/role.middleware");
 const {
     getPendingSellers,
     approveSeller,
+    resendSellerApprovalEmail,
     getPendingListings,
     approveListing,
     getDashboardStats,
@@ -23,6 +24,7 @@ router.use(authMiddleware, allowRoles("ADMIN"));
 router.get("/pending-sellers", getPendingSellers);
 router.get("/pending-listings", getPendingListings);
 router.put("/approve-seller/:id", approveSeller);
+router.post("/resend-seller-approval/:id", resendSellerApprovalEmail);
 router.get("/dashboard-stats", getDashboardStats);
 router.get("/users", getAllUsers);
 router.put("/approve-listing/:id", approveListing);

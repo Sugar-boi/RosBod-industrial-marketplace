@@ -9,6 +9,8 @@ export default function PendingSellersPage() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [approvingId, setApprovingId] = useState<number | null>(null);
+    const [emailRetrySellerId, setEmailRetrySellerId] = useState<number | null>(null);
+    const [resendingEmail, setResendingEmail] = useState(false);
 
     const fetchSellers = async () => {
         try {
@@ -50,12 +52,44 @@ export default function PendingSellersPage() {
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.message || "Approve failed");
 
-            setSuccess("Seller approved. Approval email sent if mail is configured.");
+            if (data.emailSent === false) {
+                setError(data.message || "Seller approved, but the notification email was not sent.");
+                setEmailRetrySellerId(id);
+            } else {
+                setSuccess(data.message || "Seller approved and notification email sent.");
+                setEmailRetrySellerId(null);
+            }
             setSellers((prev) => prev.filter((s) => s.id !== id));
         } catch (err: any) {
             setError(err.message || "Failed to approve seller");
         } finally {
             setApprovingId(null);
+        }
+    };
+
+    const resendApprovalEmail = async () => {
+        if (emailRetrySellerId === null) return;
+
+        try {
+            setResendingEmail(true);
+            setError("");
+            const token = localStorage.getItem("token");
+            const res = await fetch(
+                `${API_BASE_URL}/api/admin/resend-seller-approval/${emailRetrySellerId}`,
+                {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || "Email could not be sent");
+
+            setSuccess(data.message || "Approval email sent.");
+            setEmailRetrySellerId(null);
+        } catch (err: any) {
+            setError(err.message || "Approval email could not be sent");
+        } finally {
+            setResendingEmail(false);
         }
     };
 
@@ -83,6 +117,16 @@ export default function PendingSellersPage() {
                 {error && (
                     <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                         {error}
+                        {emailRetrySellerId !== null && (
+                            <button
+                                type="button"
+                                onClick={resendApprovalEmail}
+                                disabled={resendingEmail}
+                                className="ml-3 font-bold underline disabled:opacity-60"
+                            >
+                                {resendingEmail ? "Resending..." : "Retry email"}
+                            </button>
+                        )}
                     </div>
                 )}
                 {success && (
