@@ -5,7 +5,7 @@ import StaticInfoPage, { InfoSection } from "@/components/StaticInfoPage";
 export const metadata: Metadata = {
   title: "About Rosebod",
   description:
-    "Learn about Rosebod, Nigeria's marketplace for industrial equipment and assets.",
+    "Learn about Rosebod, a Nigerian marketplace for industrial equipment, properties, quarry opportunities, spare parts, and auctions.",
 };
 
 export default function AboutPage() {
@@ -13,48 +13,73 @@ export default function AboutPage() {
     <StaticInfoPage
       eyebrow="About us"
       title="About Rosebod"
-      intro="Rosebod is a Nigerian marketplace built to help people and businesses discover and trade industrial and personal assets."
+      intro="Rosebod is a Nigerian online marketplace that helps buyers discover assets and connect with sellers across industrial equipment, properties, quarry opportunities, spare parts, and auctions."
     >
-      <InfoSection title="What you can find">
+      <InfoSection title="Our purpose">
         <p>
-          Explore heavy equipment, properties, quarry opportunities, spare
-          parts, and listings available through live auctions.
+          We make it easier for people and businesses to find industrial and
+          business assets in one place. Buyers can explore listings, while
+          sellers can present their assets to people looking for them.
         </p>
       </InfoSection>
 
-      <InfoSection title="Built for buyers and sellers">
+      <InfoSection title="A marketplace for buyers and sellers">
         <p>
-          Buyers can browse listings, compare details, and connect with sellers.
-          Sellers can create a profile, publish listings, and manage their
-          marketplace activity.
+          Buyers can browse listings, compare the information provided, and
+          contact sellers directly. Rosebod may list its own equipment when
+          available, and independent sellers can also create accounts, publish
+          listings, and manage their marketplace activity.
+        </p>
+        <p>
+          Rosebod provides a place to discover and connect. Individual listing
+          details, availability, and any transaction arrangements should be
+          confirmed directly with the seller.
         </p>
       </InfoSection>
 
-      <InfoSection title="A marketplace, not a substitute for due diligence">
+      <InfoSection title="Explore the marketplace">
         <p>
-          Listings are provided by users. Before paying or making a commitment,
-          buyers should confirm the seller&apos;s identity, the asset&apos;s
-          condition and ownership, and all transaction, delivery, and inspection
-          arrangements directly with the seller.
-        </p>
-      </InfoSection>
-
-      <InfoSection title="Get started">
-        <p>
+          Browse{" "}
+          <Link
+            href="/services"
+            className="font-semibold text-orange-700 hover:underline"
+          >
+            Rosebod services and marketplace categories
+          </Link>{" "}
+          or see the latest{" "}
           <Link
             href="/listings"
             className="font-semibold text-orange-700 hover:underline"
           >
-            Browse current listings
-          </Link>{" "}
-          or{" "}
+            asset listings
+          </Link>
+          .
+        </p>
+      </InfoSection>
+
+      <InfoSection title="Make informed decisions">
+        <p>
+          Listings are provided by users. Before paying or making a commitment,
+          confirm the seller&apos;s identity, the asset&apos;s condition and
+          ownership, and all transaction, delivery, and inspection
+          arrangements directly with the seller.
+        </p>
+        <p>
+          Ready to join?{" "}
           <Link
             href="/register"
             className="font-semibold text-orange-700 hover:underline"
           >
-            create an account
+            Create an account
           </Link>{" "}
-          to join the marketplace.
+          or{" "}
+          <Link
+            href="/contact"
+            className="font-semibold text-orange-700 hover:underline"
+          >
+            contact Rosebod
+          </Link>
+          .
         </p>
       </InfoSection>
     </StaticInfoPage>

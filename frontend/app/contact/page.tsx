@@ -51,13 +51,30 @@ export default function ContactPage() {
         </p>
       </InfoSection>
 
-      <InfoSection title="Platform support">
+      <InfoSection title="Chat with Rosebod on WhatsApp">
         <p>
-          Rosebod has not published a dedicated support email or phone number
-          yet. We will add official contact details here when they are
-          available. Never share your password or email verification code with
+          Contact us on either number for platform questions and general
+          enquiries. Never share your password or email verification code with
           anyone.
         </p>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <a
+            href="https://wa.me/2348065714838"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
+          >
+            WhatsApp +234 806 571 4838
+          </a>
+          <a
+            href="https://wa.me/2348161899187"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
+          >
+            WhatsApp +234 816 189 9187
+          </a>
+        </div>
       </InfoSection>
     </StaticInfoPage>
   );

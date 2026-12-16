@@ -154,6 +154,13 @@ export default function Footer() {
               </Link>
 
               <Link
+                href="/services"
+                className="hover:text-orange-400"
+              >
+                Services
+              </Link>
+
+              <Link
                 href="/contact"
                 className="hover:text-orange-400"
               >
