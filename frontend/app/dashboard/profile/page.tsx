@@ -13,6 +13,7 @@ export default function ProfilePage() {
         phone: "",
         whatsapp: "",
         avatar: "",
+        role: "",
     });
 
     const [loading, setLoading] = useState(true);
@@ -21,10 +22,12 @@ export default function ProfilePage() {
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
 
+    const isSeller = formData.role === "SELLER";
     const isIncomplete =
-        !formData.phone?.trim() ||
-        !formData.whatsapp?.trim() ||
-        !formData.location?.trim();
+        isSeller &&
+        (!formData.phone?.trim() ||
+            !formData.whatsapp?.trim() ||
+            !formData.location?.trim());
 
     useEffect(() => {
         const fetchProfile = async () => {
@@ -56,6 +59,7 @@ export default function ProfilePage() {
                     phone: data.phone || "",
                     whatsapp: data.whatsapp || "",
                     avatar: data.avatar || "",
+                    role: data.role || "",
                 });
             } catch (err: any) {
                 setError(err.message || "Failed to load profile");
@@ -190,13 +194,15 @@ export default function ProfilePage() {
             <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
                 <div className="mb-6">
                     <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d97706]">
-                        Seller workspace
+                        {isSeller ? "Seller workspace" : "Account settings"}
                     </p>
                     <h1 className="mt-1 text-2xl font-extrabold text-[#24272b] sm:text-3xl">
                         My Profile
                     </h1>
                     <p className="mt-1 text-sm text-gray-500">
-                        Update your public seller details and contact info.
+                        {isSeller
+                            ? "Update your public seller details and contact info."
+                            : "Update your profile and contact info."}
                     </p>
                 </div>
 

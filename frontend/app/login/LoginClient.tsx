@@ -175,7 +175,7 @@ export default function LoginClient() {
                   alt=""
                   className="h-6 w-6 rounded object-cover"
                 />
-                <span className="text-sm font-extrabold">ROSBOD</span>
+                <span className="text-sm font-extrabold">ROSEBOD</span>
               </div>
               <p className="text-[10px] text-gray-200">
                 Nigeria&apos;s Industrial Marketplace

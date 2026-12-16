@@ -102,7 +102,7 @@ export default function AdminLayout({
                 </div>
                 <div>
                     <p className="text-sm font-extrabold tracking-tight text-[#24272b]">
-                        ROSBOD
+                        ROSEBOD
                     </p>
                     <p className="text-[10px] font-medium text-gray-400">
                         Admin Panel

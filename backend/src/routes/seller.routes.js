@@ -31,7 +31,7 @@ router.get("/my-listings/:id", authMiddleware, allowRoles("SELLER"), getMyListin
 router.get(
     "/profile",
     authMiddleware,
-    allowRoles("SELLER"),
+    allowRoles("SELLER", "ADMIN"),
     getMyProfile
 );
 router.get(
@@ -52,7 +52,7 @@ router.put(
 router.put(
     "/profile",
     authMiddleware,
-    allowRoles("SELLER"),
+    allowRoles("SELLER", "ADMIN"),
     updateMyProfile
 );
 router.delete(

@@ -380,7 +380,7 @@ export default function DashboardLayout({
                 </button>
 
                 {/* <div className="font-bold text-gray-900">
-                    ROSBOD
+                    ROSEBOD
                 </div> */}
 
                 <div className="h-10 w-10" />
