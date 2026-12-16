@@ -9,6 +9,7 @@ import {
     isPasswordPolicyMet,
 } from "@/lib/password-policy";
 import { beginGoogleSignIn } from "@/lib/supabase-auth";
+import GoogleIcon from "@/components/GoogleIcon";
 
 export default function RegisterPage() {
     const router = useRouter();
@@ -450,9 +451,7 @@ export default function RegisterPage() {
                                     disabled={loading}
                                     className="flex h-11 w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
                                 >
-                                    <span className="font-bold text-blue-600" aria-hidden="true">
-                                        G
-                                    </span>
+                                    <GoogleIcon />
                                     {loading ? "Redirecting to Google..." : "Continue with Google"}
                                 </button>
                             </div>

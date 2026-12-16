@@ -62,7 +62,7 @@ export default function ContactPage() {
             href="https://wa.me/2348065714838"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
+            className="inline-flex items-center justify-center rounded-lg bg-green-700 px-3 py-3 font-semibold text-white hover:bg-green-800"
           >
             WhatsApp +234 806 571 4838
           </a>
@@ -70,7 +70,7 @@ export default function ContactPage() {
             href="https://wa.me/2348161899187"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
+            className="inline-flex items-center justify-center rounded-lg bg-green-700 px-3 py-3 font-semibold text-white hover:bg-green-800"
           >
             WhatsApp +234 816 189 9187
           </a>
