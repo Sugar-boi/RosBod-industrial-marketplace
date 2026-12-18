@@ -62,14 +62,6 @@ export default function SparePartsPage() {
     fetchSpareParts();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#f7f7f5] p-10">
-        Loading spare parts...
-      </div>
-    );
-  }
-
   return (
     <main className="min-h-screen bg-[#f7f7f5]">
 
@@ -81,7 +73,7 @@ export default function SparePartsPage() {
           </p>
 
           <h1 className="mt-3 text-4xl font-bold">
-            Industrial Spare Parts
+            Industrial Spare Parts in Nigeria
           </h1>
 
           <p className="mt-4 max-w-2xl text-gray-300">
@@ -96,7 +88,11 @@ export default function SparePartsPage() {
 
       <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8 lg:px-12">
 
-        {listings.length > 0 ? (
+        {loading ? (
+          <p className="text-sm text-gray-500" role="status">
+            Loading spare parts listings...
+          </p>
+        ) : listings.length > 0 ? (
           <ListingSection
             title="Available Spare Parts"
             link="/spare-parts"

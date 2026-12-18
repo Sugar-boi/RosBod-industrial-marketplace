@@ -1,0 +1,10 @@
+I’ve added the SEO foundations for Rosebod:
+
+Site-wide metadata and social previews in layout.tsx.
+A crawler policy in robots.ts.
+A sitemap with public pages and approved, unsold listings in sitemap.ts.
+Category-specific metadata and server-rendered headings for equipment, properties, quarry, and spare parts pages.
+A public API endpoint to supply listing URLs to the sitemap in listing.controller.js.
+The build, TypeScript check, backend syntax checks, and git diff --check passed. These changes aren’t live until you push and deploy them.
+
+After deployment, check that https://www.rosebod.com/robots.txt and https://www.rosebod.com/sitemap.xml load successfully, then verify your domain in Google Search Console and submit the sitemap. Google indexing and rankings take time; this improves discoverability but can’t guarantee a particular search position.

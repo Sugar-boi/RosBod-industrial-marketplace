@@ -77,14 +77,6 @@ export default function EquipmentPage() {
         return imgs[0]?.imageUrl || null;
     };
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-[#f7f7f5] p-10 text-sm text-gray-500">
-                Loading equipment...
-            </div>
-        );
-    }
-
     return (
         <main className="min-h-screen bg-[#f7f7f5]">
             <section className="bg-[#24272b] px-5 py-14 text-white sm:px-8 lg:px-12">
@@ -93,7 +85,7 @@ export default function EquipmentPage() {
                         Rosebod Marketplace
                     </p>
                     <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">
-                        Heavy Equipment
+                        Heavy Equipment for Sale in Nigeria
                     </h1>
                     <p className="mt-3 max-w-2xl text-sm text-gray-300 sm:text-base">
                         Browse excavators, bulldozers, loaders, trucks and other industrial
@@ -136,7 +128,11 @@ export default function EquipmentPage() {
                     listing{filtered.length === 1 ? "" : "s"}
                 </p>
 
-                {filtered.length === 0 ? (
+                {loading ? (
+                    <p className="text-sm text-gray-500" role="status">
+                        Loading equipment listings...
+                    </p>
+                ) : filtered.length === 0 ? (
                     <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center">
                         <h2 className="text-xl font-bold text-[#24272b]">
                             No equipment listings yet

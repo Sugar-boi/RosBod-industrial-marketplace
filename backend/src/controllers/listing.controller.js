@@ -411,6 +411,21 @@ const getListings = async (req, res) => {
     }
 };
 
+const getSitemapListings = async (req, res) => {
+    try {
+        const result = await query(
+            `SELECT "id"
+             FROM "Listing"
+             WHERE "isApproved" = true AND "isSold" = false
+             ORDER BY "createdAt" DESC`,
+        );
+        res.json(result.rows);
+    } catch (error) {
+        console.error("Failed to load public listings for sitemap:", error);
+        res.status(500).json({ message: "Server Error" });
+    }
+};
+
 const getRelatedListings = async (req, res) => {
     try {
         const listingId = Number(req.params.id);
@@ -557,6 +572,7 @@ const getListingsByIds = async (req, res) => {
 module.exports = {
     createListing,
     getListings,
+    getSitemapListings,
     getListingById,
     getMyListings,
     getRelatedListings,

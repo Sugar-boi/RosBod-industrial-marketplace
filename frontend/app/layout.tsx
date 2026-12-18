@@ -7,6 +7,7 @@ import { SerwistProvider } from "@serwist/next/react";
 
 
 export const metadata: Metadata = {
+    metadataBase: new URL("https://www.rosebod.com"),
     applicationName: "Rosebod",
     title: {
         default: "Rosebod Industrial Marketplace",
@@ -14,6 +15,21 @@ export const metadata: Metadata = {
     },
     description:
         "Buy and sell industrial equipment, property, quarry assets and spare parts in Nigeria.",
+    openGraph: {
+        type: "website",
+        locale: "en_NG",
+        siteName: "Rosebod",
+        title: "Rosebod Industrial Marketplace",
+        description:
+            "Buy and sell industrial equipment, property, quarry assets and spare parts in Nigeria.",
+        url: "https://www.rosebod.com",
+    },
+    twitter: {
+        card: "summary",
+        title: "Rosebod Industrial Marketplace",
+        description:
+            "Buy and sell industrial equipment, property, quarry assets and spare parts in Nigeria.",
+    },
     appleWebApp: {
         capable: true,
         title: "Rosebod",

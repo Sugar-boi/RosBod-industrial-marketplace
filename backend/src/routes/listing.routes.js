@@ -9,6 +9,7 @@ const router = express.Router();
 const {
     createListing,
     getListings,
+    getSitemapListings,
     getListingById,
     getRelatedListings,
     markListingSold,
@@ -79,6 +80,7 @@ router.put(
 router.post("/:id/view", recordListingView);
 
 router.get("/", getListings);
+router.get("/sitemap", getSitemapListings);
 
 router.get(
     "/my-listings",
