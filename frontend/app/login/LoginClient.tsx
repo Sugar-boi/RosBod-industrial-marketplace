@@ -8,8 +8,7 @@ import {
   getPasswordRequirements,
   isPasswordPolicyMet,
 } from "@/lib/password-policy";
-import { beginGoogleSignIn } from "@/lib/supabase-auth";
-import GoogleIcon from "@/components/GoogleIcon";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 export default function LoginClient() {
   const router = useRouter();
@@ -147,17 +146,31 @@ export default function LoginClient() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (credential: string) => {
     try {
       setError(null);
       setLoading(true);
-      await beginGoogleSignIn("BUYER");
-    } catch (signInError) {
-      setError(
-        signInError instanceof Error
-          ? signInError.message
-          : "Google sign-in failed"
-      );
+      const response = await fetch(`${API_BASE_URL}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential, role: "BUYER" }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || "Google sign-in failed");
+        return;
+      }
+
+      if (!data.token || !data.user) {
+        setError("Google sign-in failed. Please try again.");
+        return;
+      }
+
+      completeLogin(data);
+    } catch {
+      setError("Google sign-in failed. Please try again.");
+    } finally {
       setLoading(false);
     }
   };
@@ -381,15 +394,18 @@ export default function LoginClient() {
 
             {!passwordUpdateRequired && (
               <div className="mt-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => void handleGoogleSignIn()}
-                  disabled={loading}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                >
-                  <GoogleIcon />
-                  {loading ? "Redirecting to Google..." : "Continue with Google"}
-                </button>
+                {loading ? (
+                  <p className="text-sm text-gray-500">
+                    Completing Google sign-in...
+                  </p>
+                ) : (
+                  <GoogleSignInButton
+                    onCredential={(credential) =>
+                      void handleGoogleSignIn(credential)
+                    }
+                    onError={setError}
+                  />
+                )}
               </div>
             )}
           </div>

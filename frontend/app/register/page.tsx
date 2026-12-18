@@ -8,8 +8,7 @@ import {
     getPasswordRequirements,
     isPasswordPolicyMet,
 } from "@/lib/password-policy";
-import { beginGoogleSignIn } from "@/lib/supabase-auth";
-import GoogleIcon from "@/components/GoogleIcon";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 export default function RegisterPage() {
     const router = useRouter();
@@ -96,19 +95,42 @@ export default function RegisterPage() {
             setLoading(false);
         }
     };
-    const handleGoogleSignIn = async () => {
+    const handleGoogleSignIn = async (credential: string) => {
         setError(null);
         setSuccess(null);
 
         try {
             setLoading(true);
-            await beginGoogleSignIn(role === "SELLER" ? "SELLER" : "BUYER");
-        } catch (signInError) {
-            setError(
-                signInError instanceof Error
-                    ? signInError.message
-                    : "Google sign-up failed"
+            const response = await fetch(
+                `${API_BASE_URL}/api/auth/google`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        credential,
+                        role: role === "SELLER" ? "SELLER" : "BUYER",
+                    }),
+                }
             );
+            const data = await response.json();
+
+            if (!response.ok) {
+                setError(data.message || "Google sign-up failed");
+                return;
+            }
+
+            if (!data.token || !data.user) {
+                setError("Google sign-up failed. Please try again.");
+                return;
+            }
+
+            localStorage.setItem("token", data.token);
+            localStorage.setItem("user", JSON.stringify(data.user));
+            window.dispatchEvent(new Event("authChanged"));
+            router.push(data.user.role === "ADMIN" ? "/admin" : "/dashboard");
+        } catch {
+            setError("Google sign-up failed. Please try again.");
+        } finally {
             setLoading(false);
         }
     };
@@ -445,15 +467,18 @@ export default function RegisterPage() {
                             </p>
 
                             <div className="mt-3 flex justify-center">
-                                <button
-                                    type="button"
-                                    onClick={() => void handleGoogleSignIn()}
-                                    disabled={loading}
-                                    className="flex h-11 w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                                >
-                                    <GoogleIcon />
-                                    {loading ? "Redirecting to Google..." : "Continue with Google"}
-                                </button>
+                                {loading ? (
+                                    <p className="text-sm text-gray-500">
+                                        Completing Google sign-up...
+                                    </p>
+                                ) : (
+                                    <GoogleSignInButton
+                                        onCredential={(credential) =>
+                                            void handleGoogleSignIn(credential)
+                                        }
+                                        onError={setError}
+                                    />
+                                )}
                             </div>
 
                         </form>

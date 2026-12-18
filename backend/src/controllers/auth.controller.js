@@ -1,5 +1,6 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const { OAuth2Client } = require("google-auth-library");
 const { query } = require("../lib/db");
 const { sendVerificationCode, sendPasswordResetCode } = require("../lib/mail");
 const {
@@ -10,67 +11,48 @@ const {
 const normalizeEmail = (email) =>
     typeof email === "string" ? email.trim().toLowerCase() : "";
 
+const googleOAuthClient = new OAuth2Client();
+
 const googleAuth = async (req, res) => {
+    const { credential, role } = req.body || {};
+
+    if (typeof credential !== "string" || !credential) {
+        return res.status(400).json({
+            message: "Google sign-in credential is required",
+        });
+    }
+
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+        console.error("Google sign-in requires GOOGLE_CLIENT_ID.");
+        return res.status(500).json({
+            message: "Google sign-in is not configured on the server.",
+        });
+    }
+
+    let identity;
     try {
-        const { accessToken, role } = req.body || {};
+        const ticket = await googleOAuthClient.verifyIdToken({
+            idToken: credential,
+            audience: clientId,
+        });
+        identity = ticket.getPayload();
+    } catch {
+        return res.status(401).json({
+            message: "Google sign-in credential is invalid or expired.",
+        });
+    }
 
-        if (typeof accessToken !== "string" || !accessToken) {
-            return res.status(400).json({
-                message: "Supabase access token is required",
-            });
-        }
+    const email = normalizeEmail(identity && identity.email);
+    if (!email || identity.email_verified !== true) {
+        return res.status(403).json({
+            message: "A verified Google email is required to sign in.",
+        });
+    }
 
-        const supabaseUrl = process.env.SUPABASE_URL;
-        const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
-        if (!supabaseUrl || !supabaseAnonKey) {
-            console.error("Supabase Auth requires SUPABASE_URL and SUPABASE_ANON_KEY.");
-            return res.status(500).json({
-                message: "Supabase sign-in is not configured on the server.",
-            });
-        }
+    const name = identity.name || email.split("@")[0];
 
-        let authResponse;
-        try {
-            authResponse = await fetch(
-                `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/user`,
-                {
-                    headers: {
-                        apikey: supabaseAnonKey,
-                        Authorization: `Bearer ${accessToken}`,
-                    },
-                    signal: AbortSignal.timeout(10000),
-                }
-            );
-        } catch (error) {
-            console.error("Could not verify Supabase session:", error);
-            return res.status(502).json({
-                message: "Supabase sign-in could not be reached. Please try again.",
-            });
-        }
-
-        if (!authResponse.ok) {
-            return res.status(400).json({
-                message: "Google sign-in session is invalid or expired.",
-            });
-        }
-
-        const identity = await authResponse.json();
-        const email = normalizeEmail(identity.email);
-        const emailIsVerified = Boolean(
-            identity.email_confirmed_at || identity.confirmed_at
-        );
-
-        if (!email || !emailIsVerified) {
-            return res.status(403).json({
-                message: "A verified Google email is required to sign in.",
-            });
-        }
-
-        const name =
-            identity.user_metadata?.full_name ||
-            identity.user_metadata?.name ||
-            email.split("@")[0];
-
+    try {
         let user = (await query(
             'SELECT * FROM "User" WHERE LOWER("email") = $1',
             [email]
@@ -128,7 +110,7 @@ const googleAuth = async (req, res) => {
         });
     } catch (error) {
         console.error("GOOGLE AUTH ERROR:", error);
-        res.status(401).json({
+        res.status(500).json({
             message: "Google sign-in failed",
         });
     }
