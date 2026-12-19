@@ -21,7 +21,6 @@ const {
 router.post(
     "/",
     authMiddleware,
-    allowRoles("ADMIN", "SELLER"),
     createListing
 );
 

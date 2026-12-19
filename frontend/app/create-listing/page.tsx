@@ -234,7 +234,7 @@ export default function CreateListingPage() {
                 return;
             }
 
-            if (user?.role === "ADMIN") {
+            if (data.createdByRole === "ADMIN") {
                 router.push(data.id ? `/listings/${data.id}` : "/admin");
             } else {
                 router.push("/dashboard/pending-listings");

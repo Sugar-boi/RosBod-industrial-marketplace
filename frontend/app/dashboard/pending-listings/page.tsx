@@ -27,6 +27,16 @@ export default function SellerPendingListingsPage() {
 
     const getPendingListings = async () => {
         try {
+            const rawUser = localStorage.getItem("user");
+            if (rawUser) {
+                const currentUser = JSON.parse(rawUser);
+                if (currentUser.role === "ADMIN") {
+                    router.replace("/admin");
+                    setLoading(false);
+                    return;
+                }
+            }
+
             setLoading(true);
             setError("");
 

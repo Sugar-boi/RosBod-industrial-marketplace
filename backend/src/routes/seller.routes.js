@@ -24,7 +24,7 @@ router.get(
     getSellerStats
 );
 
-router.get("/my-listings", authMiddleware, allowRoles("SELLER"), getMyListings);
+router.get("/my-listings", authMiddleware, allowRoles("SELLER", "ADMIN"), getMyListings);
 
 router.get("/my-listings/:id", authMiddleware, allowRoles("SELLER"), getMyListingById);
 

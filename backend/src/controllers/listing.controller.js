@@ -145,6 +145,12 @@ const createListing = async (req, res) => {
             return res.status(401).json({ message: "Unauthorized" });
         }
 
+        if (!["ADMIN", "SELLER"].includes(user.role)) {
+            return res.status(403).json({
+                message: "Access denied",
+            });
+        }
+
         if (user.role === "SELLER" && !user.isApproved) {
             return res.status(403).json({
                 message:
@@ -333,7 +339,10 @@ const createListing = async (req, res) => {
         const responseListing = formatListing(listing);
         console.log("RETURNING LISTING:");
         console.log(responseListing);
-        return res.status(201).json(responseListing);
+        return res.status(201).json({
+            ...responseListing,
+            createdByRole: user.role,
+        });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Server Error" });
