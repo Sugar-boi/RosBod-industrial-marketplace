@@ -234,7 +234,11 @@ export default function CreateListingPage() {
                 return;
             }
 
-            router.push("/dashboard/pending-listings");
+            if (user?.role === "ADMIN") {
+                router.push(data.id ? `/listings/${data.id}` : "/admin");
+            } else {
+                router.push("/dashboard/pending-listings");
+            }
         } catch (err) {
             console.error(err);
             setFormError("Error creating listing. Please try again.");

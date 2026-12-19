@@ -152,6 +152,10 @@ const createListing = async (req, res) => {
             });
         }
 
+        const isAdmin = user.role === "ADMIN";
+        const listingStatus = isAdmin ? "APPROVED" : "PENDING";
+        const isApproved = isAdmin;
+
         const {
             title,
             description,
@@ -171,8 +175,8 @@ const createListing = async (req, res) => {
         const listing = await transaction(async (client) => {
             const inserted = await client.query(
                 `INSERT INTO "Listing"
-                    ("title", "description", "price", "sellerId", "categoryId", "isAuction", "isApproved")
-                 VALUES ($1, $2, $3, $4, $5, $6, false)
+                    ("title", "description", "price", "sellerId", "categoryId", "isAuction", "isApproved", "status")
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                  RETURNING *`,
                 [
                     title,
@@ -181,6 +185,8 @@ const createListing = async (req, res) => {
                     user.id,
                     categoryId,
                     isAuction === undefined ? false : isAuction,
+                    isApproved,
+                    listingStatus,
                 ],
             );
             const createdListing = inserted.rows[0];
@@ -297,11 +303,13 @@ const createListing = async (req, res) => {
                 );
             }
 
-            await client.query(
-                `INSERT INTO "Notification" ("userId", "message")
-                 SELECT "id", $1 FROM "User" WHERE "role" = 'ADMIN'::"user_role"`,
-                [`${createdListing.title} is awaiting approval`],
-            );
+            if (!isAdmin) {
+                await client.query(
+                    `INSERT INTO "Notification" ("userId", "message")
+                     SELECT "id", $1 FROM "User" WHERE "role" = 'ADMIN'::"user_role"`,
+                    [`${createdListing.title} is awaiting approval`],
+                );
+            }
 
             if (isAuction) {
                 const startDate = new Date();

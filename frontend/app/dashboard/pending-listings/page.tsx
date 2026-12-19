@@ -2,12 +2,28 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import API_BASE_URL from "@/lib/api-config";
 
 export default function SellerPendingListingsPage() {
+    const router = useRouter();
     const [listings, setListings] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        const rawUser = localStorage.getItem("user");
+        if (!rawUser) return;
+
+        try {
+            const currentUser = JSON.parse(rawUser);
+            if (currentUser.role === "ADMIN") {
+                router.replace("/admin");
+            }
+        } catch {
+            // Ignore malformed local user data.
+        }
+    }, [router]);
 
     const getPendingListings = async () => {
         try {
