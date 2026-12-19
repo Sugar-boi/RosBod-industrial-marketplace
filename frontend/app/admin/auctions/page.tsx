@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import API_BASE_URL from "@/lib/api-config";
 import Link from "next/link";
+import DeleteConfirmationDialog from "@/components/DeleteConfirmationDialog";
 
 type AuctionImage = string | { imageUrl?: string };
 
@@ -30,6 +31,8 @@ export default function AuctionsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [deletingAuctionId, setDeletingAuctionId] = useState<number | null>(null);
+    const [pendingAuction, setPendingAuction] = useState<AdminAuction | null>(null);
+    const [success, setSuccess] = useState("");
 
     useEffect(() => {
         const fetchAuctions =
@@ -63,23 +66,17 @@ export default function AuctionsPage() {
         fetchAuctions();
     }, []);
 
-    const deleteAuction = async (auction: AdminAuction) => {
-        if (
-            !window.confirm(
-                `Permanently delete auction #${auction.id}, its listing, and all bids? This cannot be undone.`
-            )
-        ) {
-            return;
-        }
-
+    const deleteAuction = async () => {
+        if (!pendingAuction) return;
         try {
             setError("");
-            setDeletingAuctionId(auction.id);
+            setSuccess("");
+            setDeletingAuctionId(pendingAuction.id);
             const token = localStorage.getItem("token");
             if (!token) throw new Error("Please sign in as admin.");
 
             const res = await fetch(
-                `${API_BASE_URL}/api/admin/auctions/${auction.id}`,
+                `${API_BASE_URL}/api/admin/auctions/${pendingAuction.id}`,
                 {
                     method: "DELETE",
                     headers: {
@@ -93,11 +90,14 @@ export default function AuctionsPage() {
             }
 
             setAuctions((current) =>
-                current.filter((item) => item.id !== auction.id)
+                current.filter((item) => item.id !== pendingAuction.id)
             );
+            setSuccess("Auction and its listing were deleted successfully.");
+            setPendingAuction(null);
         } catch (err: unknown) {
             console.error(err);
             setError(errorMessage(err, "Failed to delete auction"));
+            setPendingAuction(null);
         } finally {
             setDeletingAuctionId(null);
         }
@@ -110,8 +110,13 @@ export default function AuctionsPage() {
             </h1>
 
             {error && (
-                <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                     {error}
+                </div>
+            )}
+            {success && (
+                <div role="status" className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                    {success}
                 </div>
             )}
 
@@ -277,7 +282,11 @@ export default function AuctionsPage() {
                             </span>
                             <button
                                 type="button"
-                                onClick={() => deleteAuction(auction)}
+                                onClick={() => {
+                                    setError("");
+                                    setSuccess("");
+                                    setPendingAuction(auction);
+                                }}
                                 disabled={deletingAuctionId === auction.id}
                                 className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
@@ -286,6 +295,15 @@ export default function AuctionsPage() {
                                     : "Delete auction"}
                             </button>
                         </div>
+                        {pendingAuction && (
+                            <DeleteConfirmationDialog
+                                title="Delete this auction?"
+                                description={`"${pendingAuction.listing?.title || `Auction #${pendingAuction.id}`}" and its listing, bids, images, and related records will be permanently deleted. This action cannot be undone.`}
+                                isBusy={deletingAuctionId === pendingAuction.id}
+                                onConfirm={deleteAuction}
+                                onCancel={() => setPendingAuction(null)}
+                            />
+                        )}
                     </div>
 
                 ))}

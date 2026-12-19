@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import API_BASE_URL from "@/lib/api-config";
+import DeleteConfirmationDialog from "@/components/DeleteConfirmationDialog";
 
 type AdminListing = {
     id: number;
@@ -27,29 +28,22 @@ export default function AdminListingsPage() {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [deletingListingId, setDeletingListingId] = useState<number | null>(null);
+    const [pendingListing, setPendingListing] = useState<AdminListing | null>(null);
+    const [success, setSuccess] = useState("");
 
-    const deleteListing = async (listing: AdminListing) => {
-        const auctionWarning = listing.isAuction
-            ? " Its auction and bids will also be deleted."
-            : "";
-        if (
-            !window.confirm(
-                `Permanently delete "${listing.title || "Untitled"}"?${auctionWarning} This cannot be undone.`
-            )
-        ) {
-            return;
-        }
-
+    const deleteListing = async () => {
+        if (!pendingListing) return;
         try {
             setError("");
-            setDeletingListingId(listing.id);
+            setSuccess("");
+            setDeletingListingId(pendingListing.id);
             const token = localStorage.getItem("token");
             if (!token) {
                 throw new Error("You are not logged in. Please sign in as admin.");
             }
 
             const response = await fetch(
-                `${API_BASE_URL}/api/admin/listings/${listing.id}`,
+                `${API_BASE_URL}/api/admin/listings/${pendingListing.id}`,
                 {
                     method: "DELETE",
                     headers: { Authorization: `Bearer ${token}` },
@@ -61,11 +55,14 @@ export default function AdminListingsPage() {
             }
 
             setListings((current) =>
-                current.filter((item) => item.id !== listing.id)
+                current.filter((item) => item.id !== pendingListing.id)
             );
+            setSuccess("Listing deleted successfully.");
+            setPendingListing(null);
         } catch (err: unknown) {
             console.error(err);
             setError(errorMessage(err, "Failed to delete listing"));
+            setPendingListing(null);
         } finally {
             setDeletingListingId(null);
         }
@@ -181,8 +178,13 @@ export default function AdminListingsPage() {
                 </p>
 
                 {error && (
-                    <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                         {error}
+                    </div>
+                )}
+                {success && (
+                    <div role="status" className="mt-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                        {success}
                     </div>
                 )}
 
@@ -300,7 +302,11 @@ export default function AdminListingsPage() {
                                                 </Link>
                                                 <button
                                                     type="button"
-                                                    onClick={() => deleteListing(listing)}
+                                                    onClick={() => {
+                                                        setError("");
+                                                        setSuccess("");
+                                                        setPendingListing(listing);
+                                                    }}
                                                     disabled={deletingListingId === listing.id}
                                                     className="ml-2 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                                                 >
@@ -326,6 +332,15 @@ export default function AdminListingsPage() {
                     )}
                 </section>
             </div>
+            {pendingListing && (
+                <DeleteConfirmationDialog
+                    title="Delete this listing?"
+                    description={`"${pendingListing.title || "Untitled"}" will be permanently deleted.${pendingListing.isAuction ? " Its auction and bids will also be deleted." : ""} This action cannot be undone.`}
+                    isBusy={deletingListingId === pendingListing.id}
+                    onConfirm={deleteListing}
+                    onCancel={() => setPendingListing(null)}
+                />
+            )}
         </div>
     );
 }
