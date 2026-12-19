@@ -4,36 +4,104 @@ import { useEffect, useState } from "react";
 import API_BASE_URL from "@/lib/api-config";
 import Link from "next/link";
 
+type AuctionImage = string | { imageUrl?: string };
+
+type AdminAuction = {
+    id: number;
+    startingBid: number | string;
+    currentBid: number | string;
+    listing?: {
+        title?: string;
+        category?: { name?: string };
+        isApproved?: boolean;
+        images?: AuctionImage[];
+        listingimage?: AuctionImage[];
+        seller?: { name?: string };
+        user?: { name?: string };
+    };
+};
+
+const errorMessage = (error: unknown, fallback: string) =>
+    error instanceof Error ? error.message : fallback;
+
 export default function AuctionsPage() {
     const [auctions, setAuctions] =
-        useState<any[]>([]);
+        useState<AdminAuction[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [deletingAuctionId, setDeletingAuctionId] = useState<number | null>(null);
 
     useEffect(() => {
         const fetchAuctions =
             async () => {
-                const token =
-                    localStorage.getItem("token");
+                try {
+                    const token = localStorage.getItem("token");
+                    if (!token) throw new Error("Please sign in as admin.");
 
-                const res = await fetch(
-                    `${API_BASE_URL}/api/admin/auctions`,
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
+                    const res = await fetch(
+                        `${API_BASE_URL}/api/admin/auctions`,
+                        {
+                            headers: {
+                                Authorization: `Bearer ${token}`,
+                            },
+                        }
+                    );
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error(data.message || "Failed to load auctions");
                     }
-                );
 
-                const data = await res.json();
-
-                setAuctions(
-                    Array.isArray(data)
-                        ? data
-                        : []
-                );
+                    setAuctions(Array.isArray(data) ? data : []);
+                } catch (err: unknown) {
+                    console.error(err);
+                    setError(errorMessage(err, "Failed to load auctions"));
+                } finally {
+                    setLoading(false);
+                }
             };
 
         fetchAuctions();
     }, []);
+
+    const deleteAuction = async (auction: AdminAuction) => {
+        if (
+            !window.confirm(
+                `Permanently delete auction #${auction.id}, its listing, and all bids? This cannot be undone.`
+            )
+        ) {
+            return;
+        }
+
+        try {
+            setError("");
+            setDeletingAuctionId(auction.id);
+            const token = localStorage.getItem("token");
+            if (!token) throw new Error("Please sign in as admin.");
+
+            const res = await fetch(
+                `${API_BASE_URL}/api/admin/auctions/${auction.id}`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.message || "Failed to delete auction");
+            }
+
+            setAuctions((current) =>
+                current.filter((item) => item.id !== auction.id)
+            );
+        } catch (err: unknown) {
+            console.error(err);
+            setError(errorMessage(err, "Failed to delete auction"));
+        } finally {
+            setDeletingAuctionId(null);
+        }
+    };
 
     return (
         <div className="p-10">
@@ -41,17 +109,27 @@ export default function AuctionsPage() {
                 Auctions
             </h1>
 
+            {error && (
+                <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                </div>
+            )}
+
+            {loading && <p className="mb-5 text-sm text-gray-500">Loading auctions…</p>}
+
             <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
 
-                {auctions.map((auction: any) => (
+                {auctions.map((auction) => (
 
-                    <Link
+                    <div
                         key={auction.id}
-                        href={`/admin/auctions/${auction.id}`}
-                        className="block"
+                        className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
                     >
-
-                        <div className="bg-white border rounded-2xl overflow-hidden hover:shadow-lg transition-shadow">
+                        <Link
+                            href={`/admin/auctions/${auction.id}`}
+                            className="block hover:shadow-lg transition-shadow"
+                        >
+                        <div className="overflow-hidden">
 
                             {/* Auction image */}
 
@@ -62,12 +140,10 @@ export default function AuctionsPage() {
                                         auction.listing?.listingimage ||
                                         [];
 
-                                    const imageUrl =
-                                        listingImages[0]?.imageUrl ||
-                                        (typeof listingImages[0] ===
-                                            "string"
-                                            ? listingImages[0]
-                                            : null);
+                                    const firstImage = listingImages[0];
+                                    const imageUrl = typeof firstImage === "string"
+                                        ? firstImage
+                                        : firstImage?.imageUrl || null;
 
                                     return imageUrl ? (
                                         <img
@@ -189,19 +265,28 @@ export default function AuctionsPage() {
 
                                     </span>
 
-                                    <span className="text-xs text-gray-400">
-
-                                        ID #{auction.id}
-
-                                    </span>
-
                                 </div>
 
                             </div>
 
                         </div>
-
-                    </Link>
+                        </Link>
+                        <div className="flex items-center justify-between border-t border-gray-100 px-5 py-4">
+                            <span className="text-xs text-gray-500">
+                                Auction ID #{auction.id}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => deleteAuction(auction)}
+                                disabled={deletingAuctionId === auction.id}
+                                className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {deletingAuctionId === auction.id
+                                    ? "Deleting…"
+                                    : "Delete auction"}
+                            </button>
+                        </div>
+                    </div>
 
                 ))}
 

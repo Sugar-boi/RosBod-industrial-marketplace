@@ -4,12 +4,72 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import API_BASE_URL from "@/lib/api-config";
 
+type AdminListing = {
+    id: number;
+    title?: string;
+    isAuction?: boolean;
+    status?: string;
+    isApproved?: boolean;
+    seller?: { id?: number; name?: string; email?: string };
+    user?: { id?: number; name?: string; email?: string };
+    category?: { name?: string };
+    price?: number | string;
+    createdAt?: string;
+};
+
+const errorMessage = (error: unknown, fallback: string) =>
+    error instanceof Error ? error.message : fallback;
+
 export default function AdminListingsPage() {
-    const [listings, setListings] = useState<any[]>([]);
+    const [listings, setListings] = useState<AdminListing[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
+    const [deletingListingId, setDeletingListingId] = useState<number | null>(null);
+
+    const deleteListing = async (listing: AdminListing) => {
+        const auctionWarning = listing.isAuction
+            ? " Its auction and bids will also be deleted."
+            : "";
+        if (
+            !window.confirm(
+                `Permanently delete "${listing.title || "Untitled"}"?${auctionWarning} This cannot be undone.`
+            )
+        ) {
+            return;
+        }
+
+        try {
+            setError("");
+            setDeletingListingId(listing.id);
+            const token = localStorage.getItem("token");
+            if (!token) {
+                throw new Error("You are not logged in. Please sign in as admin.");
+            }
+
+            const response = await fetch(
+                `${API_BASE_URL}/api/admin/listings/${listing.id}`,
+                {
+                    method: "DELETE",
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to delete listing");
+            }
+
+            setListings((current) =>
+                current.filter((item) => item.id !== listing.id)
+            );
+        } catch (err: unknown) {
+            console.error(err);
+            setError(errorMessage(err, "Failed to delete listing"));
+        } finally {
+            setDeletingListingId(null);
+        }
+    };
 
     useEffect(() => {
         const fetchListings = async () => {
@@ -39,9 +99,9 @@ export default function AdminListingsPage() {
 
                 // ALL listings — pending, approved, rejected
                 setListings(Array.isArray(data) ? data : []);
-            } catch (err: any) {
+            } catch (err: unknown) {
                 console.error(err);
-                setError(err.message || "Failed to load listings");
+                setError(errorMessage(err, "Failed to load listings"));
                 setListings([]);
             } finally {
                 setLoading(false);
@@ -51,7 +111,7 @@ export default function AdminListingsPage() {
         fetchListings();
     }, []);
 
-    const getStatus = (listing: any) => {
+    const getStatus = (listing: AdminListing) => {
         if (listing.status === "REJECTED") return "Rejected";
         if (listing.status === "APPROVED" || listing.isApproved === true)
             return "Approved";
@@ -80,7 +140,7 @@ export default function AdminListingsPage() {
         });
     }, [listings, search, statusFilter]);
 
-    const formatPrice = (price: any) =>
+    const formatPrice = (price: number | string | undefined) =>
         `₦${Number(price || 0).toLocaleString()}`;
 
     const formatDate = (date?: string) => {
@@ -238,6 +298,16 @@ export default function AdminListingsPage() {
                                                 >
                                                     View
                                                 </Link>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => deleteListing(listing)}
+                                                    disabled={deletingListingId === listing.id}
+                                                    className="ml-2 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                                >
+                                                    {deletingListingId === listing.id
+                                                        ? "Deleting…"
+                                                        : "Delete"}
+                                                </button>
                                             </td>
                                         </tr>
                                     );

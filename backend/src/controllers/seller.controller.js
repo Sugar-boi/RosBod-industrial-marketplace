@@ -1,4 +1,5 @@
 const { query, transaction } = require("../lib/db");
+const { deleteListingRecords } = require("../services/listing-delete.service");
 
 const toFloat = (v) => v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v);
 const toInt = (v) => { const n = toFloat(v); return n === null ? null : Math.trunc(n); };
@@ -115,20 +116,7 @@ const deleteMyListing = async (req, res) => {
             if (!listing) return { status: 404, body: { message: "Listing not found" } };
             if (listing.sellerId !== req.user.userId) return { status: 403, body: { message: "Unauthorized" } };
 
-            await client.query(`DELETE FROM "ListingImage" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "Favorite" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "Review" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "Notification" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "EquipmentDetails" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "PropertyDetails" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "QuarryDetails" WHERE "listingId"=$1`, [listingId]);
-            await client.query(`DELETE FROM "SparePartDetails" WHERE "listingId"=$1`, [listingId]);
-            const auction = await client.query(`SELECT "id" FROM "Auction" WHERE "listingId"=$1`, [listingId]);
-            if (auction.rows[0]) {
-                await client.query(`DELETE FROM "Bid" WHERE "auctionId"=$1`, [auction.rows[0].id]);
-                await client.query(`DELETE FROM "Auction" WHERE "id"=$1`, [auction.rows[0].id]);
-            }
-            await client.query(`DELETE FROM "Listing" WHERE "id"=$1`, [listingId]);
+            await deleteListingRecords(client, listingId);
             return { status: 200 };
         });
         if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);

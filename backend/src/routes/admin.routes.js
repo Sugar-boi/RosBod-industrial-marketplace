@@ -17,6 +17,8 @@ const {
     getAllAuctions,
     getAllBids,
     rejectListing,
+    deleteAdminListing,
+    deleteAdminAuction,
 } = require("../controllers/admin.controller");
 
 router.use(authMiddleware, allowRoles("ADMIN"));
@@ -30,10 +32,12 @@ router.get("/users", getAllUsers);
 router.put("/approve-listing/:id", approveListing);
 router.get("/sellers", getAllSellers);
 router.get("/listings", getAllListings);
+router.delete("/listings/:id", deleteAdminListing);
 router.get(
     "/auctions",
     getAllAuctions
 );
+router.delete("/auctions/:id", deleteAdminAuction);
 router.get(
     "/bids",
     getAllBids

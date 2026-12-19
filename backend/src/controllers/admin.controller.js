@@ -1,5 +1,6 @@
 const { query, transaction } = require("../lib/db");
 const { sendMail } = require("../lib/mail");
+const { deleteListingRecords } = require("../services/listing-delete.service");
 
 const escapeHtml = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -308,6 +309,65 @@ const getAllAuctions = async (req, res) => {
     }
 };
 
+const deleteAdminListing = async (req, res) => {
+    const listingId = Number(req.params.id);
+    if (!Number.isInteger(listingId) || listingId <= 0) {
+        return res.status(400).json({ message: "Invalid listing ID" });
+    }
+
+    try {
+        const deleted = await transaction(async (client) => {
+            const result = await client.query(
+                `SELECT "id" FROM "Listing" WHERE "id"=$1 FOR UPDATE`,
+                [listingId],
+            );
+            if (!result.rows[0]) return false;
+
+            await deleteListingRecords(client, listingId);
+            return true;
+        });
+
+        if (!deleted) {
+            return res.status(404).json({ message: "Listing not found" });
+        }
+        return res.json({ message: "Listing deleted successfully" });
+    } catch (error) {
+        console.error("ADMIN DELETE LISTING ERROR:", error);
+        return res.status(500).json({ message: "Server Error" });
+    }
+};
+
+const deleteAdminAuction = async (req, res) => {
+    const auctionId = Number(req.params.id);
+    if (!Number.isInteger(auctionId) || auctionId <= 0) {
+        return res.status(400).json({ message: "Invalid auction ID" });
+    }
+
+    try {
+        const deleted = await transaction(async (client) => {
+            const result = await client.query(
+                `SELECT "listingId" FROM "Auction" WHERE "id"=$1 FOR UPDATE`,
+                [auctionId],
+            );
+            const auction = result.rows[0];
+            if (!auction) return false;
+
+            await deleteListingRecords(client, auction.listingId);
+            return true;
+        });
+
+        if (!deleted) {
+            return res.status(404).json({ message: "Auction not found" });
+        }
+        return res.json({
+            message: "Auction and its listing were deleted successfully",
+        });
+    } catch (error) {
+        console.error("ADMIN DELETE AUCTION ERROR:", error);
+        return res.status(500).json({ message: "Server Error" });
+    }
+};
+
 const getAllBids = async (req, res) => {
     try {
         const { rows } = await query(`
@@ -369,4 +429,6 @@ module.exports = {
     getAllAuctions,
     getAllBids,
     rejectListing,
+    deleteAdminListing,
+    deleteAdminAuction,
 };
