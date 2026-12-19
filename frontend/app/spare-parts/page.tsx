@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import API_BASE_URL from "@/lib/api-config";
 import ListingSection from "@/components/ListingSection";
+import {
+  categoryPagePath,
+  type PublicCategory,
+} from "@/lib/category-seo";
 
 export default function SparePartsPage() {
   const [listings, setListings] = useState<any[]>([]);
+  const [subcategories, setSubcategories] = useState<PublicCategory[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -22,6 +28,19 @@ export default function SparePartsPage() {
         const categories = Array.isArray(categoriesData)
           ? categoriesData
           : categoriesData?.categories || [];
+        const sparePartsParent = categories.find(
+          (category: PublicCategory) =>
+            !category.parentId &&
+            category.name?.toLowerCase() === "spare parts"
+        );
+        setSubcategories(
+          sparePartsParent
+            ? categories.filter(
+                (category: PublicCategory) =>
+                  category.parentId === sparePartsParent.id
+              )
+            : []
+        );
 
         const getParentName = (listing: any) => {
           const cat = listing.category;
@@ -87,6 +106,22 @@ export default function SparePartsPage() {
       </section>
 
       <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8 lg:px-12">
+        {subcategories.length > 0 && (
+          <nav
+            aria-label="Spare parts subcategories"
+            className="mb-8 flex flex-wrap gap-2"
+          >
+            {subcategories.map((category) => (
+              <Link
+                key={category.id}
+                href={categoryPagePath("Spare Parts", category.name)}
+                className="rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-700 transition hover:border-orange-200"
+              >
+                {category.name}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         {loading ? (
           <p className="text-sm text-gray-500" role="status">

@@ -431,7 +431,7 @@ const getListings = async (req, res) => {
 const getSitemapListings = async (req, res) => {
     try {
         const result = await query(
-            `SELECT "id"
+            `SELECT "id", "categoryId"
              FROM "Listing"
              WHERE "isApproved" = true AND "isSold" = false
              ORDER BY "createdAt" DESC`,

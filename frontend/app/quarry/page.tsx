@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import API_BASE_URL from "@/lib/api-config";
+import { categoryPagePath, categoryRootPath } from "@/lib/category-seo";
 
 const PARENT_NAME = "Quarry";
 
 export default function EquipmentPage() {
     const [listings, setListings] = useState<any[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
-    const [selectedSubId, setSelectedSubId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -67,10 +67,9 @@ export default function EquipmentPage() {
         return listings.filter((listing) => {
             const catId = listing.categoryId ?? listing.category?.id;
             if (!subIds.includes(catId)) return false;
-            if (selectedSubId != null && catId !== selectedSubId) return false;
             return true;
         });
-    }, [listings, subIds, selectedSubId]);
+    }, [listings, subIds]);
 
     const getImage = (listing: any) => {
         const imgs = listing.images || listing.listingimage || [];
@@ -96,29 +95,22 @@ export default function EquipmentPage() {
             <div className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 lg:px-12">
                 {/* Subcategory chips */}
                 <div className="mb-8 flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setSelectedSubId(null)}
-                        className={`rounded-full px-4 py-2 text-xs font-bold transition ${selectedSubId === null
-                            ? "bg-[#ff9900] text-[#24272b]"
-                            : "border border-gray-200 bg-white text-gray-700 hover:border-orange-200"
-                            }`}
+                    <Link
+                        href={categoryRootPath(PARENT_NAME)}
+                        aria-current="page"
+                        className="rounded-full bg-[#ff9900] px-4 py-2 text-xs font-bold text-[#24272b] transition"
                     >
                         All
-                    </button>
+                    </Link>
 
                     {subcategories.map((cat) => (
-                        <button
+                        <Link
                             key={cat.id}
-                            type="button"
-                            onClick={() => setSelectedSubId(cat.id)}
-                            className={`rounded-full px-4 py-2 text-xs font-bold transition ${selectedSubId === cat.id
-                                ? "bg-[#ff9900] text-[#24272b]"
-                                : "border border-gray-200 bg-white text-gray-700 hover:border-orange-200"
-                                }`}
+                            href={categoryPagePath(PARENT_NAME, cat.name)}
+                            className="rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-700 transition hover:border-orange-200"
                         >
                             {cat.name}
-                        </button>
+                        </Link>
                     ))}
                 </div>
 
